@@ -17,6 +17,17 @@ It is a small Node.js server with no dependencies and no build step. It is free 
 
 The alert limits and schedules are starting points that you can change in Settings. They are not veterinary advice.
 
+## Screenshots
+The kittens in these pictures are made up.
+
+| Home | One kitten | Feeding and medication | Weights |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/home.png" width="200" alt="Home screen: kittens grouped by litter, each with its photo, latest weight and an OK or WARNING badge"> | <img src="docs/screenshots/kitten.png" width="200" alt="A kitten's page: a box to log a weight, a chart against the expected weight, and the weight history"> | <img src="docs/screenshots/feeding.png" width="200" alt="Feeding and medication page: one Fed or Given button per kitten, with an overdue feed marked in red"> | <img src="docs/screenshots/graph.png" width="200" alt="Graph of every kitten's weight by date, one colored line each"> |
+
+The optional public page shows only the kittens you choose:
+
+<img src="docs/screenshots/public.png" width="620" alt="Public page: three kittens, each with a photo, age, sex, color and litter">
+
 ## Prerequisites
 One of these:
 - **Docker** with Docker Compose (recommended)
@@ -222,6 +233,7 @@ returns only `ok`). Portainer and `docker ps` show the container as healthy or u
 - `npm run test:e2e` taps through the real screens in a browser. First run `npm install --no-save playwright` and `npx playwright install chromium`.
 - GitHub runs both on every push and pull request. It also starts the finished image and checks that it opens, saves and reads data
   (`test/image.sh`). If anything fails, no new image is published.
+- `node docs/screenshots/make.js` retakes the screenshots above with made-up kittens (it needs Playwright too).
 
 | Files | What they hold |
 | --- | --- |
