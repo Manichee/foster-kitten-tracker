@@ -2,6 +2,8 @@
 // Excel, Google Sheets or Numbers. Kept free of the page so `node --test` can check it.
 (function (root) {
   const { p2: pad, ymd, lbOz, badData } = typeof module !== "undefined" && module.exports ? require("./util.js") : root.KTUtil;
+  // Looked up when used: on the page this file loads before symptoms.js.
+  const Sym = () => typeof module !== "undefined" && module.exports ? require("./symptoms.js") : root.KTSymptoms;
   const hm = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
   // One CSV cell: quoted when it holds a comma, quote or line break; a leading = + - @ is defused so a
   // spreadsheet never runs a typed-in name as a formula.
@@ -39,12 +41,21 @@
     }));
     return csv(rows);
   }
+  // Every symptom logged, newest first within each kitten.
+  function symptomsCsv(data) {
+    const rows = [["Kitten", "Litter", "Status", "Symptom", "Note", "Date", "Time"]];
+    sortK(data.kittens || []).forEach(k => [...(k.sym || [])].sort((a, b) => b.t - a.t).forEach(e => {
+      const d = new Date(e.t);
+      rows.push([k.name, k.group || "", k.archived ? "Archived" : "Active", Sym().name(e.s), e.note || "", ymd(d), hm(d)]);
+    }));
+    return csv(rows);
+  }
   const fileName = (kind, ext, now = Date.now()) => `kitten-tracker-${kind}-${ymd(new Date(now))}.${ext}`;
   // A pasted or uploaded backup: the parsed data, or null if it isn't one.
   function readBackup(text) {
     try { const d = JSON.parse(String(text).replace(/^\uFEFF/, "")); return badData(d) ? null : d; }
     catch (e) { return null; }
   }
-  const api = { weightsCsv, healthCsv, careCsv, fileName, readBackup, cell };
+  const api = { weightsCsv, healthCsv, careCsv, symptomsCsv, fileName, readBackup, cell };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.KTExport = api;
 })(this);

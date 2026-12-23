@@ -9,9 +9,22 @@ const k = x => ({ id: "secret-id", name: "Ash", dob: "2026-11-10", sex: "F", col
 
 test("only the basics are shown, and only for kittens that are ticked and in care", () => {
   const d = { set: {}, kittens: [k(), k({ name: "Hidden", public: false }), k({ name: "Unset", public: undefined }), k({ name: "Odd", public: "yes" }), k({ name: "Gone", archived: true })] };
-  assert.deepStrictEqual(P.cards(d, NOW), [{ name: "Ash", photo: A, age: "6 weeks", sex: "Female", color: "Grey tabby", litter: "Reindeer" }]);
+  assert.deepStrictEqual(P.cards(d, NOW), [{ name: "Ash", photo: A, age: "6 weeks", sex: "Female", color: "Grey tabby", litter: "Reindeer", status: "", bio: "", traits: [], photos: [] }]);
   const html = P.page(d, NOW);
   for (const x of ["secret-id", "CHIP", "NOTE", "Red", "2026-1", "654", "FVRCP", "Clavamox", "Hidden", "Unset", "Odd", "Gone"]) assert.ok(!html.includes(x), x + " leaked");
+});
+
+test("the profile adds status, bio, traits, extra photos and the shelter's link, and nothing typed gets out as markup", () => {
+  const C = "c".repeat(32), d = { set: { adoptUrl: "https://shelter.example/adopt?a=1&b=2" }, kittens: [k({ adopt: "pending", adoptDate: "2026-12-20", bio: " Loves laps.\n<b>Purrs</b> ", traits: ["Good with dogs", "<i>made up</i>", "Cuddly"], photos: [B, A, B, "../x", C] })] };
+  const [c] = P.cards(d, NOW);
+  assert.deepStrictEqual([c.status, c.bio, c.traits, c.photos], ["Adoption pending", "Loves laps.\n<b>Purrs</b>", ["Good with dogs", "Cuddly"], [B, C]]);
+  const html = P.page(d, NOW);
+  for (const x of ["Adoption pending", "Loves laps.", "&lt;b&gt;Purrs", "Good with dogs", `/public/photo/${B}.jpg`, 'href="https://shelter.example/adopt?a=1&amp;b=2"', "How to adopt"]) assert.ok(html.includes(x), x + " missing");
+  for (const x of ["2026-12-20", "made up", "<b>", "../x"]) assert.ok(!html.includes(x), x + " leaked");
+  assert.ok(P.mayShow(d, B) && P.mayShow(d, C) && !P.mayShow(d, "d".repeat(32)));
+  assert.ok(!P.mayShow({ kittens: [k({ photos: [B], public: false })] }, B), "extra photo of a hidden kitten");
+  assert.strictEqual(P.cards({ kittens: [k({ adopt: "sold", bio: 5, traits: "Cuddly", photos: "x" })] }, NOW)[0].status, "");
+  for (const adoptUrl of ["javascript:alert(1)", "shelter.example", "https://user:pw\u0040shelter.example/", 7, '"><script>']) assert.doesNotMatch(P.page({ set: { adoptUrl }, kittens: [k()] }, NOW), /How to adopt/);
 });
 
 test("ages are rounded; missing details and odd data don't break the page; names can't inject markup", () => {

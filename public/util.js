@@ -17,7 +17,7 @@
     if (!isRec(d.set)) return "no settings";
     for (const [i, k] of d.kittens.entries()) {
       if (!isRec(k)) return `kitten ${i + 1} is not a record`;
-      for (const f of ["w", "health", "plans", "care"]) if (k[f] != null && !(Array.isArray(k[f]) && k[f].every(isRec))) return `kitten ${i + 1} has a bad "${f}" list`;
+      for (const f of ["w", "health", "plans", "care", "sym"]) if (k[f] != null && !(Array.isArray(k[f]) && k[f].every(isRec))) return `kitten ${i + 1} has a bad "${f}" list`;
     }
     return "";
   }

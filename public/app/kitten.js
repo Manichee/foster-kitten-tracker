@@ -3,13 +3,13 @@ const notFound='<a class="back" href="#home">← Back</a><p>Kitten not found.</p
 function detail(id){const k=find(id);if(!k)return notFound;const f=info(k),a=f.a;
  let h=`<div class="row"><a class="back" href="#home">← All kittens</a><a class="back" href="#print-${k.id}">🖨 Printable record</a></div><div class="row"><div class="who">${thumb(k)}<h1>${nm(k)}</h1></div>${f.ls?badge(f.ls.st):badge()}</div>
  <div class="mu">Born ${new Date(k.dob+"T00:00:00").toLocaleDateString([],{month:"short",day:"numeric",year:"numeric"})} · ${age(k.dob)}${sexL(k)?" · "+sexL(k):""}${grpOf(k)?" · 🐾 "+esc(grpOf(k)):""}${k.archived?" · ARCHIVED":""}</div>${k.shelterIntake||k.fosterStart?`<div class="mu">${k.shelterIntake?"At shelter "+fD(k.shelterIntake):""}${k.shelterIntake&&k.fosterStart?" · ":""}${k.fosterStart?"With me since "+fD(k.fosterStart)+(careTxt(k.fosterStart)?" ("+careTxt(k.fosterStart)+")":""):""}</div>`:""}
- ${f.ls&&f.ls.st!=="OK"?`<div class="card ${f.ls.st}" style="background:var(--${f.ls.st==="CRITICAL"?"cr":"wa"})">${esc(f.ls.msg)}${f.ls.st==="CRITICAL"?"<br><b>Contact your vet or rescue coordinator.</b>":""}</div>`:""}
+ ${f.ls&&f.ls.st!=="OK"?`<div class="card ${f.ls.st}" style="background:var(--${f.ls.st==="CRITICAL"?"cr":"wa"})">${esc(f.ls.msg)}${f.ls.st==="CRITICAL"?"<br><b>Contact your vet or rescue coordinator.</b>":""}</div>`:""}${symWarn(k)}
  ${hDue(k).length?`<div class="card" style="background:var(--${hDue(k)[0].days<0?"cr":"wa"})">💉 ${hDue(k).map(x=>esc(x.n)+" — "+dueTxt(x)+(x.auto?givenBtn(k,x):"")).join("<br>")}</div>`:""}
  <div class="cols"><div>
  <div class="card lg"><b>Log weight</b><label>Weight (grams)</label><input id="wt" type="number" inputmode="decimal" min="1" max="6000" placeholder="e.g. 1220" autofocus>
  <label>Date &amp; time</label><input id="wd" type="datetime-local" value="${nowLocal()}"><div id="err" class="msg" style="color:var(--crt)"></div>
  <button class="full" onclick="addW('${k.id}')">Save weight</button></div>
- <div class="card"><b>Trend</b>${expTxt(k,f.last)}${chart(a,k.dob)}</div>
+ <div class="card"><b>Trend</b>${expTxt(k,f.last)}${chart(a,k.dob,KTSymptoms.rows(k,a.length?Math.min(...a.map(x=>x.t)):0))}</div>${symCard(k)}
  <div class="card"><b>History</b><div class="scr"><table class="hist">`;
  [...a].reverse().forEach(x=>{h+=`<tr><td>${fmtD(x.t)}<div class="mu">${fmtT(x.t)}</div></td><td><b>${x.g} g</b><div class="mu">(${lbOz(x.g)})</div></td><td class="mu">${x.rate!==undefined?(x.rate>=0?"+":"")+x.rate.toFixed(1)+" g/d":""}</td><td>${x.st&&x.st!=="OK"?badge(x.st):""}</td><td><button class="x lg" id="d${x.t}" onclick="delW('${k.id}',${x.t})">✕</button></td></tr>`});
  h+=`</table></div></div></div><div>${photoCard(k)}${careCard(k)}${fleaCard(k)}
@@ -21,13 +21,13 @@ function detail(id){const k=find(id);if(!k)return notFound;const f=info(k),a=f.a
  <div class="card"><b>Kitten info</b><fieldset${own()?"":" disabled"}><label>Name</label><input id="ki-n" value="${esc(k.name)}"><label>Birthdate</label><input id="ki-b" type="date" value="${esc(k.dob)}">${grpInput("ki-g",k.group)}<label>Shelter intake date</label><input id="ki-si" type="date" value="${esc(k.shelterIntake||"")}"><label>Date came to me</label><input id="ki-fs" type="date" value="${esc(k.fosterStart||"")}">
  <label>Sex</label><select id="ki-s">${sexOpts(k.sex)}</select>${collarInput("ki-cl",k.collar)}<label>Color / markings</label><input id="ki-c" value="${esc(k.color||"")}" placeholder="e.g. grey tabby, white paws">
  <label>Microchip number</label><input id="ki-m" value="${esc(k.chip||"")}"><label>Notes</label><textarea id="ki-o" rows="4" placeholder="Personality, medical notes, adopter info…">${esc(k.notes||"")}</textarea>
- <label style="display:flex;align-items:center;gap:10px;color:var(--tx);font-size:15px;margin:14px 0 0"><input type="checkbox" id="ki-pub"${k.public?" checked":""}> Show publicly</label><p class="mu" style="margin:4px 0 0">Puts the name, photo, age, sex, color and litter on the <a href="/public" target="_blank" rel="noopener" style="color:var(--ac)">public page</a>, which needs no sign-in. Nothing else is shown.</p></fieldset>
- <div id="err-i" class="msg" style="color:var(--crt)"></div><button class="full ow" id="infobtn" onclick="saveInfo('${k.id}')">Save info</button></div><button class="full ow ${k.archived?"":"sec"}" onclick="arch('${k.id}',${!k.archived})">${k.archived?"Restore to active":"Archive (no longer fostering)"}</button></div></div>`;
+ <label style="display:flex;align-items:center;gap:10px;color:var(--tx);font-size:15px;margin:14px 0 0"><input type="checkbox" id="ki-pub"${k.public?" checked":""}> Show publicly</label><p class="mu" style="margin:4px 0 0">Puts the name, photos, age, sex, color and litter on the <a href="/public" target="_blank" rel="noopener" style="color:var(--ac)">public page</a>, which needs no sign-in, along with the adoption status, bio and traits from “Adoption &amp; public profile”. Nothing else is shown.</p></fieldset>
+ <div id="err-i" class="msg" style="color:var(--crt)"></div><button class="full ow" id="infobtn" onclick="saveInfo('${k.id}')">Save info</button></div>${adoptCard(k)}<button class="full ow ${k.archived?"":"sec"}" onclick="arch('${k.id}',${!k.archived})">${k.archived?"Restore to active":"Archive (no longer fostering)"}</button></div></div>`;
  return h;}
 function printPage(id){const k=find(id);if(!k)return notFound;
- return`<div class="noprint"><a class="back" href="#k-${k.id}">← ${esc(k.name)}</a><h1>Printable record</h1><p class="mu" style="margin:2px 0 10px">Weights, vaccines, dewormers, flea/tick doses and medications in one record. Use Print, then choose your printer or “Save as PDF” to email it.</p>
- <div class="row wr"><button onclick="window.print()">🖨 Print / save as PDF</button>${(k.notes||"").trim()?`<label style="display:flex;align-items:center;gap:8px;margin:0;color:var(--tx);font-size:15px"><input type="checkbox"${prNotes?" checked":""} onchange="prNotes=this.checked;$('rnotes').hidden=!prNotes"> Include my notes</label>`:""}</div></div>${KTRecord.sheet(k).replace('id="rnotes"','id="rnotes"'+(prNotes?"":" hidden"))}`;}
-let prNotes=true;
+ return`<div class="noprint"><a class="back" href="#k-${k.id}">← ${esc(k.name)}</a><h1>Printable record</h1><p class="mu" style="margin:2px 0 10px">Weights, vaccines, dewormers, flea/tick doses, medications and symptoms in one record. Use Print, then choose your printer or “Save as PDF” to email it.</p>
+ <div class="row wr"><button onclick="window.print()">🖨 Print / save as PDF</button>${(k.notes||"").trim()?`<label style="display:flex;align-items:center;gap:8px;margin:0;color:var(--tx);font-size:15px"><input type="checkbox"${prNotes?" checked":""} onchange="prNotes=this.checked;$('rnotes').hidden=!prNotes"> Include my notes</label>`:""}${(k.sym||[]).length?`<label style="display:flex;align-items:center;gap:8px;margin:0;color:var(--tx);font-size:15px"><input type="checkbox"${prSym?" checked":""} onchange="prSym=this.checked;$('rsym').hidden=!prSym"> Include symptoms</label>`:""}</div></div>${KTRecord.sheet(k).replace('id="rnotes"','id="rnotes"'+(prNotes?"":" hidden")).replace('id="rsym"','id="rsym"'+(prSym?"":" hidden"))}`;}
+let prNotes=true,prSym=true;
 // Photos: the phone shrinks the picture to a JPEG (longest side 1200 px), uploads it to /api/photos and keeps
 // only the name the server gives back in kitten.photo. The file lives in the server's data folder.
 const thumb=k=>{const u=KTRecord.photoUrl(k);return u?`<img class="thumb" src="${u}" alt="" loading="lazy">`:""};
@@ -47,12 +47,12 @@ async function pickPhoto(id,inp){const f=inp.files[0],m=$("phmsg");if(!f)return;
 function delPhoto(id){if(!confirmTap($("ph"+id),"ph"+id))return;delete find(id).photo;save();render(1);}
 // The downloaded backup file carries the photos too (as base64 under "photos"), so it restores on a new server.
 async function photoData(){const out={};
- for(const id of new Set(S.kittens.map(k=>k.photo).filter(p=>KTRecord.photoUrl({photo:p})))){
+ for(const id of new Set(S.kittens.flatMap(k=>KTAdopt.allPhotos(k)))){
   try{const r=await fetch(`/api/photos/${id}.jpg`);if(!r.ok)continue;const b=new Uint8Array(await r.arrayBuffer());let s="";for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));out[id]=btoa(s);}catch(e){}}
  return out}
 async function restorePhotos(d){const ph=d.photos;delete d.photos;if(!ph||typeof ph!=="object")return 0;let bad=0;
  for(const[id,b64]of Object.entries(ph)){try{const s=atob(b64),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);
-  const got=await upPhoto(new Blob([b],{type:"image/jpeg"}));if(got!==id)d.kittens.forEach(k=>{if(k.photo===id)k.photo=got});}catch(e){bad++}}
+  const got=await upPhoto(new Blob([b],{type:"image/jpeg"}));if(got!==id)d.kittens.forEach(k=>{if(k.photo===id)k.photo=got;if(Array.isArray(k.photos))k.photos=k.photos.map(p=>p===id?got:p)});}catch(e){bad++}}
  return bad}
 function addW(id){const k=find(id),g=parseFloat($("wt").value),t=new Date($("wd").value).getTime();
  if(!(g>0&&g<6000)){$("err").textContent="Enter a weight in grams.";return}if(isNaN(t)){$("err").textContent="Pick a valid date and time.";return}

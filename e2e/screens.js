@@ -207,6 +207,27 @@ test("when a login proxy's session runs out, the app says so, keeps the save and
   await p.waitForFunction(() => document.getElementById("sync").style.display === "none");
 });
 
+test("adoption status, bio, traits, an extra photo and the shelter link reach the public page; totals count the adoption", async t => {
+  const s = await start(t, [kitten("a", "Ash", { public: true, fosterStart: "2026-10-01", notes: "Shy" })]), p = await s.phone("#k-a"), v = await s.phone("#home");
+  const visit = async () => { await v.goto(s.base + "/public"); return v.innerText("body"); };
+  await p.selectOption("#ad-s", "available"); assert.ok(!await p.isVisible("#ad-d"));
+  await p.fill("#ad-b", "Loves laps."); await p.check("#ad-t1"); await p.click("#adbtn");
+  await until(async () => (await s.kitten("Ash")).adopt === "available", "saved");
+  assert.deepStrictEqual((({ bio, traits, adoptDate }) => ({ bio, traits, adoptDate }))(await s.kitten("Ash")), { bio: "Loves laps.", traits: ["Good with dogs"], adoptDate: undefined });
+  const png = (await p.screenshot({ clip: { x: 0, y: 0, width: 60, height: 60 } }));
+  await p.setInputFiles("text=Add another photo >> input", { name: "cat.png", mimeType: "image/png", buffer: png });
+  await until(async () => ((await s.kitten("Ash")).photos || []).length === 1, "extra photo saved");
+  let seen = await visit(); for (const x of ["Available", "Loves laps.", "Good with dogs"]) assert.ok(seen.includes(x), x); assert.doesNotMatch(seen, /Shy|How to adopt/);
+  const id = (await s.kitten("Ash")).photos[0]; assert.strictEqual((await fetch(`${s.base}/public/photo/${id}.jpg`)).status, 200);
+  await p.goto(s.base + "/#prefs"); await p.fill("#pub-url", "shelter.example"); await p.click("text=Save link"); await p.waitForSelector("text=starting with https://");
+  await p.fill("#pub-url", "https://shelter.example/adopt"); await p.click("text=Save link"); await until(async () => (await s.data()).set.adoptUrl === "https://shelter.example/adopt", "link saved");
+  await visit(); assert.strictEqual(await v.getAttribute("text=How to adopt", "href"), "https://shelter.example/adopt");
+  await p.goto(s.base + "/#k-a"); await p.waitForSelector("#ad-s"); await p.selectOption("#ad-s", "adopted"); await p.fill("#ad-d", "2026-10-31"); await p.click("#adbtn");
+  await until(async () => (await s.kitten("Ash")).adoptDate === "2026-10-31", "adopted saved");
+  seen = await visit(); assert.ok(seen.includes("Adopted")); assert.doesNotMatch(seen, /Oct|10.31/);
+  await p.goto(s.base + "/#archived"); await p.waitForSelector("text=Totals by year"); assert.match((await p.innerText("table.hist")).replace(/\s+/g, " "), /2026 1 1 30 days/);
+});
+
 test("ticking Show publicly puts a kitten on the public page, and unticking takes it off", async t => {
   const s = await start(t, [kitten("a", "Ash", { sex: "F", color: "Grey tabby", notes: "Shy" }), kitten("b", "Birch")]), p = await s.phone("#k-a"), v = await s.phone("#home");
   const visit = async () => { await v.goto(s.base + "/public"); return v.innerText("body"); };
@@ -220,7 +241,7 @@ const day = n => { const d = new Date(Date.now() + n * 864e5); return new Date(d
 const twice = async b => { await b.click(); await b.filter({ hasText: "Delete?" }).click(); };   // ✕ asks for a second tap
 
 test("a photo is shrunk, uploaded and shown, travels in the backup file, and can be removed", async t => {
-  const s = await start(t, [kitten("a", "Ash")]), p = await s.phone("#k-a"), file = p.locator('input[type=file][accept="image/*"]');
+  const s = await start(t, [kitten("a", "Ash")]), p = await s.phone("#k-a"), file = p.locator('input[type=file][accept="image/*"]').first();
   await file.setInputFiles({ name: "x.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a picture") }); await p.waitForSelector("text=Couldn’t read that picture");
   const big = Buffer.from((await p.evaluate(() => { const c = document.createElement("canvas"); c.width = 2400; c.height = 1200; c.getContext("2d").fillRect(0, 0, 2400, 600); return c.toDataURL("image/png"); })).split(",")[1], "base64");
   await file.setInputFiles({ name: "big.png", mimeType: "image/png", buffer: big }); await until(async () => (await s.kitten("Ash")).photo, "photo saved");
@@ -309,6 +330,20 @@ test("Settings are saved for every phone, and a pasted backup replaces the data"
   await b.fill("#bk", text.replace("Ash", "Aspen")); await b.click("text=Restore from pasted backup"); await until(() => s.kitten("Aspen"), "backup restored");
 });
 
+test("Settings turns the calendar feed on, shows its link, and a new link stops the old one", async t => {
+  const s = await start(t, [kitten("a", "Ash"), kitten("b", "Birch")]), p = await s.phone("#prefs");
+  await p.click("text=Turn on the calendar feed");
+  const link = await p.inputValue("#cal-u");
+  assert.match(link, /\/public\/calendar\/[\w-]{32}\.ics$/); assert.strictEqual(await p.getAttribute("#cal a.btn", "href"), link.replace("http:", "webcal:"));
+  assert.match(await (await fetch(link)).text(), /SUMMARY:(Overdue: )?FVRCP #1: Ash\\, Birch/);
+  await p.click("#cal-new"); assert.strictEqual((await fetch(link)).status, 200);          // the first tap only asks
+  await p.click("text=Stop the old link?"); await p.waitForSelector("text=New link made");
+  const link2 = await p.inputValue("#cal-u");
+  assert.notStrictEqual(link2, link); assert.strictEqual((await fetch(link)).status, 404); assert.strictEqual((await fetch(link2)).status, 200);
+  await p.click("#cal-off"); await p.click("text=Turn off?"); await p.waitForSelector("text=The feed is off.");
+  assert.strictEqual((await fetch(link2)).status, 404);
+});
+
 test("the installed app opens with the server down, keeps what is logged, and uploads it when the server is back", async t => {
   const s = await start(t, [kitten("a", "Ash")]), p = await s.phone("#care", false, "allow");
   const kept = () => p.evaluate(async () => (await (await caches.open("kt-app")).keys()).map(r => new URL(r.url).pathname));
@@ -317,4 +352,29 @@ test("the installed app opens with the server down, keeps what is logged, and up
   await s.stop(); await p.reload(); await p.waitForSelector("text=Offline —"); await fed(p).click(); await p.waitForSelector("text=Logged Ash");
   await s.run(); await p.evaluate(() => window.dispatchEvent(new Event("online"))); await until(async () => (await s.kitten("Ash")).care.length === 1, "feed uploaded");
   await p.reload(); await p.waitForSelector("nav a"); assert.ok(!await p.isVisible("#sync")); assert.ok(!(await kept()).some(f => /^\/(api|public$|public\/)/.test(f)), "data or the public page was kept");
+});
+
+test("a symptom is one tap, shows under the chart, and warns when it comes with a weight drop", async t => {
+  const now = Date.now(), w = [{ t: now - 3 * 864e5, g: 500 }, { t: now - 2 * 864e5, g: 520 }, { t: now - 36e5, g: 505 }];
+  const s = await start(t, [kitten("a", "Ash", { w, plans: [] })]), p = await s.phone("#k-a"), ash = () => s.kitten("Ash");
+  assert.strictEqual(await p.locator("#symwarn").count(), 0); assert.strictEqual(await p.locator(".symrow").count(), 0);
+  await p.click("text=💩 Diarrhea"); await until(async () => ((await ash()).sym || []).length === 1, "symptom saved");
+  assert.strictEqual((await ash()).sym[0].s, "diarrhea");
+  assert.match(await p.innerText("#symwarn"), /Diarrhea with a weight drop \(lost 2\.9% at the last weighing\)/);
+  assert.strictEqual(await p.locator(".symrow").count(), 1); assert.strictEqual(await p.locator(".symrow circle").count(), 1);
+  // an earlier time and a note, typed first
+  await p.click("text=Earlier time or a note"); await p.fill("#sy-n", "eyes runny");
+  const d = new Date(now - 2.5 * 864e5); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  await p.fill("#sy-t", d.toISOString().slice(0, 16)); await p.click("text=🤧 Sneezing");
+  await until(async () => (await ash()).sym.length === 2, "second symptom saved");
+  const e = (await ash()).sym[1]; assert.strictEqual(e.note, "eyes runny"); assert.ok(Math.abs(e.t - (now - 2.5 * 864e5)) < 12e4);
+  assert.strictEqual(await p.locator(".symrow").count(), 2); assert.strictEqual(await p.inputValue("#sy-n"), "");
+  // the home screen says so, the public page and the printed record behave, and a second tap on ✕ deletes
+  await p.goto(s.base + "/#home"); await p.locator("text=Diarrhea + weight drop").waitFor();
+  assert.strictEqual((await (await fetch(s.base + "/api/summary")).json()).symptomAlerts, 1);
+  await s.put({ ...(await s.data()), kittens: (await s.data()).kittens.map(k => ({ ...k, public: true })) });
+  assert.doesNotMatch(await (await fetch(s.base + "/public")).text(), /diarrhea|sneez|runny/i);
+  await p.goto(s.base + "/#print-a"); await p.locator("#rsym").waitFor(); await p.uncheck("text=Include symptoms"); assert.ok(await p.locator("#rsym").isHidden());
+  await p.goto(s.base + "/#k-a"); const x = p.locator("#symcard .x").first(); await x.click(); await x.click();
+  await until(async () => (await ash()).sym.length === 1, "symptom deleted");
 });

@@ -81,6 +81,25 @@
     return plan(k, s, now).filter(x => x.days <= sd);
   }
 
+  // Every dose still to come, for the calendar feed: plan() gives only the next of each series, so this takes each next
+  // dose as given on its due date (today, if it is overdue) and asks again. Items after the first of a series carry
+  // est: true, because their dates move when the dose before them is given on another day.
+  function ahead(k, s = {}, now = Date.now()) {
+    const today = iso(now), out = [], seen = new Set();
+    let kit = { ...k, health: [...((k && k.health) || [])] }, more = true;
+    for (let i = 0; more && i < 30; i++) {
+      more = false;
+      for (const it of plan(kit, s, now)) {
+        const id = it.key + "|" + it.n + "|" + it.x;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        out.push({ ...it, est: out.some(o => o.key === it.key) });
+        if (it.key === "fvrcp" || it.key === "dew") { kit.health.push({ d: it.x < today ? today : it.x, n: it.n, t: it.t }); more = true; break; }
+      }
+    }
+    return out.sort((a, b) => a.days - b.days);
+  }
+
   // What to log when a scheduled dose is marked as given: the vaccine name, or "Dewormer: <product>" using the
   // product this kitten last had (plain "Dewormer" if none).
   function record(k, item, d) {
@@ -91,6 +110,6 @@
     return { d, n: "Dewormer" + (prod ? ": " + prod : ""), t: "dew" };
   }
 
-  const api = { DEF, SERIES, plan, due, record };
+  const api = { DEF, SERIES, plan, ahead, due, record };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.KTSchedule = api;
 })(typeof self !== "undefined" ? self : this);

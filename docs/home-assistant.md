@@ -13,11 +13,13 @@ so you hear about it without opening the app.
   "needWeighing": 1,               // not weighed for more than "Weigh-in is DUE after" days, or never
   "healthDue": 1, "healthOverdue": 1,   // vaccine / dewormer / flea doses and spay/neuter due today or overdue, incl. the age-based schedule
   "careOverdue": 1,                // bottle feeds and medication doses past their next-due time
+  "symptomAlerts": 0,              // kittens with a symptom logged close to a weight drop (makes the status at least "warning")
   "kittens": 3,                    // active kittens
   "message": "Dasher: Lost 12.0% since last weighing; 1 needs weighing (Cupid); Comet: FVRCP #2 overdue 2d; Cupid: Clavamox 0.5 mL overdue 25m",
   "updated": "2026-10-20T13:00:00.000Z",
   "details": [ { "name": "Dasher", "status": "CRITICAL", "grams": 880, "daysSinceWeighed": 1, "needsWeighing": false, "healthDue": [],
-                "careDue": [ { "name": "Clavamox 0.5 mL", "kind": "med", "due": "2026-10-20T12:35:00.000Z", "minutesOverdue": 25 } ] } ]
+                "careDue": [ { "name": "Clavamox 0.5 mL", "kind": "med", "due": "2026-10-20T12:35:00.000Z", "minutesOverdue": 25 } ],
+                "symptoms": [ "Sneezing" ] } ]   // seen in the last 24 hours; "symptomAlert" holds the warning text when there is one
 }
 ```
 

@@ -220,13 +220,14 @@ test("non-JPEG and oversized photos are refused", async t => {
 test("unused photos are removed after two days unless a kept backup still uses them", async t => {
   const s = await start(t);
   const ids = [];
-  for (const n of [10, 20, 30]) ids.push((await (await upload(s, jpeg(n))).json()).id);
-  const [used, inBackup, unused] = ids, file = id => path.join(s.dir, "photos", id + ".jpg");
+  for (const n of [10, 20, 30, 50]) ids.push((await (await upload(s, jpeg(n))).json()).id);
+  const [used, inBackup, unused, extra] = ids, file = id => path.join(s.dir, "photos", id + ".jpg");
   const old = new Date(Date.now() - 3 * 864e5);
   ids.forEach(id => fs.utimesSync(file(id), old, old));
   fs.writeFileSync(path.join(s.dir, "backup-2000-01-01.json"), JSON.stringify({ kittens: [{ id: "b", photo: inBackup }] }));
-  await s.put({ rev: 0, set: {}, kittens: [{ id: "a", photo: used }] });
+  await s.put({ rev: 0, set: {}, kittens: [{ id: "a", photo: used, photos: [extra] }] });
   assert.ok(fs.existsSync(file(used)));
+  assert.ok(fs.existsSync(file(extra)), "a kitten's extra photo was removed");
   assert.ok(fs.existsSync(file(inBackup)));
   assert.ok(!fs.existsSync(file(unused)));
   const fresh = (await (await upload(s, jpeg(40))).json()).id;                       // new, not saved yet: kept

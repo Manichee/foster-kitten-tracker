@@ -1,12 +1,12 @@
 // Sign-in for each person. Off until the first owner is created (Settings -> People); then every /api call needs a
 // signed-in person, except the health check and Home Assistant's read-only /api/summary (its own key, see below).
-// Roles: "owner" everything; "helper" weights, health records, feeds and doses; "view" looks only.
+// Roles: "owner" everything; "helper" weights, health records, feeds, doses and symptoms; "view" looks only.
 // Kept in /data/auth.json: people with salted scrypt password hashes, the cookie signing secret and the Home Assistant key.
 // It is not part of backups or downloads. Everyone locked out? Delete that file and restart: sign-in is off again.
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const { same } = require("./public/merge.js");
 const ROLES = ["owner", "helper", "view"], DAY = 864e5, KEEP = 180 * DAY, MINPASS = 8;
-const HELPER_FIELDS = ["w", "health", "care"];            // what a helper may change on a kitten
+const HELPER_FIELDS = ["w", "health", "care", "sym"];            // what a helper may change on a kitten
 
 const sha = s => crypto.createHash("sha256").update(String(s)).digest();
 const sameText = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));   // constant time

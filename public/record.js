@@ -6,6 +6,7 @@
   const { esc, lbOz } = typeof module !== "undefined" && module.exports ? require("./util.js") : root.KTUtil;
   const Age = typeof module !== "undefined" && module.exports ? require("./age.js") : root.KTAge;
   const Care = typeof module !== "undefined" && module.exports ? require("./care.js") : root.KTCare;
+  const Sym = typeof module !== "undefined" && module.exports ? require("./symptoms.js") : root.KTSymptoms;
   const DAY = 864e5;
   const dParse = d => new Date(d + "T00:00:00");
   const fDate = d => dParse(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -87,6 +88,13 @@
       + rows.map(r => `<tr><td>${esc(r.name)}</td><td class="r-num">${r.count}</td><td>${fDate(Care.ymd(r.first))}</td><td>${fDate(Care.ymd(r.last))}</td></tr>`).join("") + `</tbody></table></section>` : "";
   }
 
+  // Symptoms from the quick-tap log, one row per day, for the vet's timeline. Nothing logged: no section.
+  function symTable(k) {
+    const rows = Sym.days(k);
+    return rows.length ? `<section class="r-sec r-sym" id="rsym"><h3>Symptoms</h3><table class="r-tbl"><thead><tr><th>Date</th><th>Age</th><th>Seen</th><th>Notes</th></tr></thead><tbody>`
+      + rows.map(r => `<tr><td>${fDate(r.d)}</td><td>${ageAt(k.dob, dParse(r.d).getTime())}</td><td>${esc(r.what)}</td><td>${esc(r.notes)}</td></tr>`).join("") + `</tbody></table></section>` : "";
+  }
+
   // The kitten's photo (stored on the server by the hash of its bytes), or "" when it has none.
   const photoUrl = k => /^[0-9a-f]{32}$/.test(k && k.photo || "") ? `/api/photos/${k.photo}.jpg` : "";
 
@@ -122,7 +130,7 @@
 <div class="r-printed">Printed ${new Date(now).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</div></header>
 ${photo || info.length ? `<div class="r-top">${info.length ? `<dl class="r-info">${info.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join("")}</dl>` : "<div></div>"}${photo}</div>` : ""}
 <section class="r-sec"><h3>Weight</h3>${summary ? `<p class="r-sum">${summary}</p>` : ""}${chart(days)}${weightTables(k, days)}${note}</section>
-<div class="r-grid">${healthTable("Vaccines", hg.vac, "Vaccine")}${healthTable("Dewormers", hg.dew, "Product")}${healthTable("Flea / tick prevention", hg.flea, "Product")}${hg.oth.length ? healthTable("Other care", hg.oth, "What") : ""}</div>${careTable(k)}
+<div class="r-grid">${healthTable("Vaccines", hg.vac, "Vaccine")}${healthTable("Dewormers", hg.dew, "Product")}${healthTable("Flea / tick prevention", hg.flea, "Product")}${hg.oth.length ? healthTable("Other care", hg.oth, "What") : ""}</div>${careTable(k)}${symTable(k)}
 ${notes ? `<section class="r-sec r-notes" id="rnotes"><h3>Notes</h3><p>${esc(notes).replace(/\n/g, "<br>")}</p></section>` : ""}
 </article>`;
   }

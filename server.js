@@ -7,9 +7,12 @@ const USER = process.env.AUTH_USER, PASS = process.env.AUTH_PASS; // optional ba
 const PUB = path.join(__dirname, "public");
 const { ymd, badData } = require("./public/util.js");
 const KTAlerts = require("./public/alerts.js");      // the same alert math the app uses, for /api/summary
+const KTAdopt = require("./public/adopt.js");      // which photos a kitten uses (main and extra)
 const KTCare = require("./public/care.js");          // overdue feeds and medication doses, also for /api/summary
+const KTSymptoms = require("./public/symptoms.js");  // a symptom together with a weight drop, also for /api/summary
 const TYPES = { ".html": "text/html; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".js": "text/javascript", ".css": "text/css; charset=utf-8", ".webmanifest": "application/manifest+json" };
 const publicPage = require("./public-page.js");
+const calendar = require("./calendar.js"), feed = calendar.store(DATA_DIR);   // the calendar feed and its secret link
 const PHOTOS = path.join(DATA_DIR, "photos");
 fs.mkdirSync(PHOTOS, { recursive: true });
 let SECRET = (process.env.PROXY_SECRET || "").trim();        // lets a login proxy such as Authelia sign people in, see auth.js
@@ -75,7 +78,7 @@ const PHOTO_ID = /^[0-9a-f]{32}$/;
 function photoIds(dir, files) {
   const ids = new Set();
   fs.readdirSync(dir).filter(f => files.test(f)).forEach(f => {
-    try { (JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")).kittens || []).forEach(k => { if (k && PHOTO_ID.test(k.photo)) ids.add(k.photo); }); }
+    try { (JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")).kittens || []).forEach(k => { if (k) KTAdopt.allPhotos(k).forEach(p => ids.add(p)); }); }
     catch (e) {}
   });
   return ids;
@@ -128,6 +131,14 @@ function servePublic(req, res, url) {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" });
     return res.end(publicPage.page(d));
   }
+  const c = url.match(/^\/public\/calendar\/([\w-]{1,200})\.ics$/);        // the calendar feed: the secret in the link is the key
+  if (c) {
+    const { d, error } = load();
+    if (!feed.matches(c[1])) { res.writeHead(404); return res.end("Not found"); }
+    if (error) { res.writeHead(503); return res.end("The tracker can't read its data"); }   // an error, so the calendar keeps what it had
+    res.writeHead(200, { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, no-store", "Content-Disposition": 'inline; filename="kitten-care.ics"' });
+    return res.end(req.method === "HEAD" ? undefined : calendar.ics(d));
+  }
   const m = url.match(/^\/public\/photo\/([0-9a-f]{32})\.jpg$/), f = m && path.join(PHOTOS, m[1] + ".jpg");
   if (!m || !publicPage.mayShow(d, m[1]) || !fs.existsSync(f)) { res.writeHead(404); return res.end("Not found"); }
   // "private" keeps shared caches such as Cloudflare from holding on to a photo after the kitten is hidden again.
@@ -155,9 +166,9 @@ function answer(req, res) {
   if (url === "/api/summary" && req.method === "GET") {
     const { d, error } = load();
     let sum;
-    try { if (!error) sum = KTCare.summarize(KTAlerts.summary(d), d); } catch (e) { saveFailed("/api/summary failed: " + e.message); }
+    try { if (!error) sum = KTSymptoms.summarize(KTCare.summarize(KTAlerts.summary(d), d), d); } catch (e) { saveFailed("/api/summary failed: " + e.message); }
     // Still a normal answer, marked critical, so the Home Assistant alert people already have goes off.
-    if (!sum) sum = { ...KTAlerts.summary({}), careOverdue: 0, status: "critical", message: "Kitten tracker can't read its data. Check the kitten-tracker container's log." };
+    if (!sum) sum = { ...KTAlerts.summary({}), careOverdue: 0, symptomAlerts: 0, status: "critical", message: "Kitten tracker can't read its data. Check the kitten-tracker container's log." };
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     return res.end(JSON.stringify(sum));
   }
@@ -231,6 +242,21 @@ function answer(req, res) {
     const { copiedMtime, ...st } = off;
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     return res.end(JSON.stringify(st));
+  }
+  if (url === "/api/calendar" && (req.method === "GET" || req.method === "POST")) {   // Settings: the feed's link; POST turns it on, off or makes a new link
+    if (me.role !== "owner") return refuse();
+    const send = () => { res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify({ path: feed.token() ? "/public/calendar/" + feed.token() + ".ics" : "" })); };
+    if (req.method === "GET") return send();
+    let text = "";
+    req.on("data", c => { if (text.length < 1000) text += c; });
+    req.on("end", () => {
+      let act; try { act = JSON.parse(text).action; } catch (e) {}
+      if (act !== "on" && act !== "new" && act !== "off") { res.writeHead(400); return res.end("Unknown action"); }
+      try { if (act === "off") feed.off(); else if (act === "new" || !feed.token()) feed.fresh(); }
+      catch (e) { console.error("Saving the calendar link in " + DATA_DIR + " failed: " + e.message); return broken("could not save"); }
+      send();
+    });
+    return;
   }
   const rel = url === "/" ? "/index.html" : url;
   const f = path.normalize(path.join(PUB, rel));

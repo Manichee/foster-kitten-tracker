@@ -8,10 +8,12 @@ It is a small Node.js server with no dependencies and no build step. It is free 
 ## Features
 - **Weights:** log one kitten or the whole litter on one page, with alerts for weight loss, charts and an expected-weight line.
 - **Health records:** vaccines, dewormers and flea/tick doses, with a schedule by age and a spay/neuter reminder.
+- **Symptoms:** one tap logs diarrhea, vomiting, sneezing or not eating, with a warning when one comes with a weight drop.
 - **Feeding and medication:** repeating schedules, one tap per feed or dose, and a warning if another phone has just logged it.
 - **Several phones:** changes from two phones are merged, and saves made offline upload later.
 - **Sign-in (optional):** owner, helper and view-only people, or your own login proxy.
-- **Sharing:** a printable one-page record for a shelter or adopter, and an optional public page showing only the kittens you choose.
+- **Sharing:** a printable one-page record for a shelter or adopter, and an optional public page showing only the kittens you choose, with adoption status and a short profile.
+- **Calendar feed (optional):** care due dates in your phone's calendar or Google Calendar.
 - **Home Assistant:** a status address for phone notifications.
 - **Backups:** 14 daily backups, an optional second copy on another disk, and downloads as a backup file or spreadsheets.
 
@@ -109,7 +111,7 @@ On iPhone the home screen app has its own storage, separate from Safari: open it
 There is no login by default. Turn on a sign-in for each person in the app: Settings -> People -> Turn on sign-in. You make your
 own sign-in (the owner) and then add the others. The setup code it asks for is in the container's log.
 - **Owner**: everything, including Settings, adding and archiving kittens, photos, schedules, backups and people.
-- **Helper**: logs weights, health records, feeds and doses (and can correct those logs). Can't change kittens, schedules or Settings.
+- **Helper**: logs weights, health records, feeds, doses and symptoms (and can correct those logs). Can't change kittens, schedules or Settings.
 - **View only**: sees everything, changes nothing.
 
 The server checks each save, not just the screens. A sign-in lasts 180 days from the last use. A new password signs that person's other
@@ -141,8 +143,11 @@ set up it only opens `/api/summary`. If you expose it to the internet, put it be
 (reverse proxy such as Caddy, Nginx Proxy Manager or Cloudflare Tunnel) since basic auth is not encrypted on plain HTTP.
 
 ## Public page
-`/public` shows the kittens you tick with "Show publicly" (on a kitten's page, under Kitten info): name, photo, age in weeks or months, sex,
-color and litter, and nothing else. It needs no sign-in and can't change anything. Unticking or archiving a kitten takes it off at once
+`/public` shows the kittens you tick with "Show publicly" (on a kitten's page, under Kitten info): name, photos, age in weeks or months, sex,
+color and litter, plus what you fill in under "Adoption & public profile" on the same page: adoption status (available, pending or adopted;
+the date stays private), a short bio, traits picked from a fixed list and up to four more photos. Nothing else is shown.
+Settings → Public page takes a link to your shelter's adoption page, shown as a "How to adopt" button.
+The Archived page adds up each year: kittens that came to you, adoptions and the average stay (`public/adopt.js`). It needs no sign-in and can't change anything. Unticking or archiving a kitten takes it off at once
 (a browser may keep a photo it already loaded for 5 minutes). It asks search engines not to list it.
 Behind Authelia, visitors need an exception for this path only. Put it above the site's other rules in `access_control`:
 
@@ -151,6 +156,19 @@ Behind Authelia, visitors need an exception for this path only. Put it above the
         - domain: foster.example.com
           resources: ['^/public([/?].*)?$']
           policy: bypass
+
+## Calendar feed
+Settings has a "Calendar feed" card (owners only). Turning it on makes a private link that a phone's calendar or Google Calendar can
+subscribe to. It shows vaccine, dewormer, flea/tick and spay/neuter due dates as all-day events: the dates you typed in as "Next due",
+plus every dose the schedule still expects, with litter mates due the same day in one event. Overdue items sit on today.
+- Calendar apps can't sign in, so the long random link is the key. Anyone who has it can read kitten names and what is due when, and
+  nothing else. "Make a new link" or "Turn off" stops the old link at once. The link is kept in `calendar.json` in the data folder and
+  is not part of backups or downloads.
+- The address is `/public/calendar/<secret>.ics`, so behind Authelia the exception for the public page above already covers it.
+- Google Calendar fetches the link from the internet, so it needs the tracker's outside https address; a home address only works for
+  calendars on your home network. Calendars refresh on their own timetable (a few times a day, Google up to a day).
+- Later doses of a series are marked "Estimated": they move when the dose before them is given on a different day.
+- Dates follow the server's time zone (TZ).
 
 ## Good to know
 - Two phones can use it at once. If both save around the same time, the server refuses the out-of-date save
@@ -162,7 +180,12 @@ Behind Authelia, visitors need an exception for this path only. Put it above the
 - Weigh everyone: Home → "⚖️ Weigh everyone" has one box per kitten and one Save. It shows the change since the last
   weighing as you type, and asks again before saving a weight that looks like a typing mistake.
 - Printable record: open a kitten and tap "🖨 Printable record" for a one-page sheet (details, weight chart and
-  daily weights, vaccines, dewormers, flea/tick doses, medication and feeding totals, notes). Print it or choose "Save as PDF" to email a shelter or adopter.
+  daily weights, vaccines, dewormers, flea/tick doses, medication and feeding totals, symptoms by day, notes). Print it or choose "Save as PDF" to email a shelter or adopter.
+- Symptoms: on a kitten's page, one tap logs diarrhea, vomiting, sneezing or not eating (an earlier time and a note are
+  optional). Each one is marked under the weight chart, listed by day on the printable record, and included in a symptoms
+  spreadsheet (Settings). When a symptom is logged within 48 hours of a weighing that shows a loss of 1% or more (both
+  numbers are in Settings; 0 hours turns it off), the kitten's page, the home screen and `/api/summary` show a warning until the next weighing
+  without such a loss. Symptoms never appear on the public page. The logic lives in `public/symptoms.js`.
 - Feeding & meds: on a kitten's page, add a bottle-feeding or medication schedule (every N hours, optional last day,
   optionally for the whole litter). Each feed or dose is then one tap ("🍼 Fed" / "💊 Given"), and the app shows when the
   next one is due. Home → "🍼 Feeding & meds" lists every kitten's schedules with one button each, plus "Fed all" per litter
@@ -183,7 +206,7 @@ Behind Authelia, visitors need an exception for this path only. Put it above the
   printed record. Unused photos are removed once no kept backup refers to them. `BACKUP_DIR` copies get a
   `photos/` folder too, and the downloaded backup file includes the photos.
 - Backup: Settings -> Backup & export downloads a backup file (restore it from the same card) and spreadsheets
-  (CSV) of all weigh-ins, health records, and feeds and medication doses. The server's 14 daily backups sit on the same disk as the data,
+  (CSV) of all weigh-ins, health records, feeds and medication doses, and symptoms. The server's 14 daily backups sit on the same disk as the data,
   so keep a downloaded copy somewhere else too. Settings shows when this phone last downloaded one.
 
 ## Dockge
@@ -246,9 +269,9 @@ returns only `ok`). Portainer and `docker ps` show the container as healthy or u
 
 | Files | What they hold |
 | --- | --- |
-| `server.js`, `auth.js`, `public-page.js` | Server, sign-in and public page |
+| `server.js`, `auth.js`, `public-page.js`, `calendar.js` | Server, sign-in, public page and calendar feed |
 | `public/app/` (one file per page, `main.js` last), `public/app.css`, `public/util.js` | Screens, styles and shared helpers |
-| `public/alerts.js`, `age.js`, `health.js`, `schedule.js`, `care.js` | Alerts, ages, health records, vaccine schedule, feeding and medication |
+| `public/alerts.js`, `age.js`, `health.js`, `schedule.js`, `care.js`, `symptoms.js`, `adopt.js` | Alerts, ages, health records, vaccine schedule, feeding and medication, symptoms, adoption |
 | `public/merge.js`, `record.js`, `export.js`, `sw.js` | Two-phone merge, printable record, downloads, offline copy |
 
 ## License

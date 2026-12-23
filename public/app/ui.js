@@ -7,14 +7,18 @@ const fmtT=t=>new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"
 const day0=KTAlerts.day0,analyze=k=>KTAlerts.analyze(k.w,S.set),info=k=>KTAlerts.info(k.w,S.set);
 const badge=(s,t)=>`<span class="badge ${s||"NONE"}">${t||s||"NO DATA"}</span>`;
 const age=d=>KTAge.short(d);
-function chart(a,dob){if(a.length<2)return'<p class="mu">Add 2+ weights to see a chart.</p>';
- const W=520,H=170,p=28,PL=44,ts=a.map(x=>x.t),t0=Math.min(...ts),t1=Math.max(...ts),e0=expW(dob,t0),e1=expW(dob,t1),gs=[...a.map(x=>x.g),...(e0?[e0,e1]:[])],g0=Math.min(...gs)*.95,g1=Math.max(...gs)*1.03;
+// sym = the kitten's symptom rows (KTSymptoms.rows): each gets a line of dots under the chart, at the times it was logged.
+function chart(a,dob,sym=[]){if(a.length<2)return'<p class="mu">Add 2+ weights to see a chart.</p>';
+ const W=520,H=170,p=28,PL=44,ts=a.map(x=>x.t),t0=Math.min(...ts),t1=Math.max(...ts,...sym.flatMap(r=>r.ts)),e0=expW(dob,t0),e1=expW(dob,t1),gs=[...a.map(x=>x.g),...(e0?[e0,e1]:[])],g0=Math.min(...gs)*.95,g1=Math.max(...gs)*1.03;
  const X=t=>PL+(t-t0)/(t1-t0||1)*(W-PL-8),Y=g=>H-p+4-(g-g0)/(g1-g0||1)*(H-p-8);
  const pts=a.map(x=>X(x.t)+","+Y(x.g)).join(" ");
  const dots=a.map(x=>`<circle cx="${X(x.t)}" cy="${Y(x.g)}" r="3.5" fill="${x.st==="CRITICAL"?"#d33":x.st==="WARNING"||x.st==="CHECK"?"#e0a100":"var(--ac)"}"/>`).join("");
- return`<svg viewBox="0 0 ${W} ${H}">${e0?`<line x1="${X(t0)}" y1="${Y(e0)}" x2="${X(t1)}" y2="${Y(e1)}" stroke="var(--mu)" stroke-width="1.5" stroke-dasharray="5 4"/>`:""}<polyline points="${pts}" fill="none" stroke="var(--ac)" stroke-width="2"/>${dots}
+ const RH=20,HH=H+(sym.length?sym.length*RH+4:0),sd=[...new Set(sym.flatMap(r=>r.ts.map(t=>X(t).toFixed(1))))];
+ const srows=sd.map(x=>`<line x1="${x}" x2="${x}" y1="6" y2="${H-p+4}" stroke="#9467bd" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>`).join("")+sym.map((r,i)=>{const y=H+i*RH+12;
+  return`<g class="symrow"><title>${esc(r.n)}</title><line x1="${PL}" x2="${W-8}" y1="${y}" y2="${y}" stroke="var(--bd)"/><text x="2" y="${y+4}" font-size="12">${r.icon}</text>${r.ts.map(t=>`<circle cx="${X(t).toFixed(1)}" cy="${y}" r="4" fill="#9467bd"/>`).join("")}</g>`}).join("");
+ return`<svg viewBox="0 0 ${W} ${HH}">${srows}${e0?`<line x1="${X(t0)}" y1="${Y(e0)}" x2="${X(t1)}" y2="${Y(e1)}" stroke="var(--mu)" stroke-width="1.5" stroke-dasharray="5 4"/>`:""}<polyline points="${pts}" fill="none" stroke="var(--ac)" stroke-width="2"/>${dots}
  <text x="${PL}" y="${H-6}" font-size="11" fill="var(--mu)">${fmtD(t0)}</text><text x="${W-8}" y="${H-6}" font-size="11" text-anchor="end" fill="var(--mu)">${fmtD(t1)}</text>
- <text x="2" y="14" font-size="11" fill="var(--mu)">${Math.round(g1)}g</text><text x="2" y="${H-p+2}" font-size="11" fill="var(--mu)">${Math.round(g0)}g</text></svg>`;}
+ <text x="2" y="14" font-size="11" fill="var(--mu)">${Math.round(g1)}g</text><text x="2" y="${H-p+2}" font-size="11" fill="var(--mu)">${Math.round(g0)}g</text></svg>${sym.length?`<div class="mu" style="margin-top:4px">${sym.map(r=>r.icon+" "+esc(r.n)).join(" · ")}: each dot is one time it was logged.</div>`:""}`;}
 // Expected weight (rule of thumb from Settings) and how this kitten compares, for the Trend card.
 const expW=(dob,t)=>KTAlerts.expected(dob,t,S.set);
 function expTxt(k,last){if(!last)return"";const e=expW(k.dob,last.t);if(!e)return"";const pc=Math.round(last.g/e*100);
