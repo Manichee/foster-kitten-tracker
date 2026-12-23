@@ -10,6 +10,12 @@ permissions:
   contents: read
   packages: write
 
+# Docker's build details include the GitHub push event, and with it the email address of whoever pushed. Keep them out of the
+# build log, the run's downloads and the published image (provenance: false below).
+env:
+  BUILDX_METADATA_PROVENANCE: disabled
+  DOCKER_BUILD_RECORD_UPLOAD: false
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -47,6 +53,7 @@ jobs:
       - uses: docker/build-push-action@v7          # the image for this machine only, to try it before publishing
         with:
           context: .
+          provenance: false
           load: true
           tags: kitten-tracker:try
       - name: Start the image and check it works   # a file missing from the image fails here, not on the server
@@ -68,6 +75,7 @@ jobs:
         if: github.event_name != 'pull_request'
         with:
           context: .
+          provenance: false
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
