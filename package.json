@@ -1,0 +1,21 @@
+{
+  "name": "foster-kitten-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Phone-friendly web app for tracking foster kitten weights, health records and feedings",
+  "keywords": ["foster", "kittens", "cats", "weight-tracker", "self-hosted", "home-assistant"],
+  "license": "AGPL-3.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Manichee/foster-kitten-tracker.git"
+  },
+  "main": "server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "node --test",
+    "test:e2e": "node --test e2e/screens.js"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

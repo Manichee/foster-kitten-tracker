@@ -1,16 +1,83 @@
-# Foster Kitten Tracker (Docker)
+# Foster Kitten Tracker
 
-A phone-friendly web app for tracking foster kitten weights, with alerts.
-Data is stored on your server in `./data/kittens.json` (plus 14 rolling daily backups).
+A phone-friendly web app for people who foster kittens. It tracks weights, vaccines, feedings and medication, and warns you when a kitten
+loses weight or something is due. You run it on your own server or computer, and your data stays there in one JSON file.
 
-## Install
-1. Copy this folder to your server.
-2. Run `cp .env.example .env` and edit `.env`: set the port (default 8085) and your timezone (TZ). Passwords and other private
-   settings go there too; git ignores that file.
-3. Run:  `docker compose up -d --build`
-4. Open `http://YOUR-SERVER-IP:8085` on your phone (same Wi-Fi).
-5. Add it to your home screen for an app icon: Android Chrome menu (⋮) -> "Add to Home screen" (or "Install app");
-   iPhone Safari Share button -> "Add to Home Screen".
+It is a small Node.js server with no dependencies and no build step. It is free software under the [GNU AGPLv3](#license).
+
+## Features
+- **Weights:** log one kitten or the whole litter on one page, with alerts for weight loss, charts and an expected-weight line.
+- **Health records:** vaccines, dewormers and flea/tick doses, with a schedule by age and a spay/neuter reminder.
+- **Feeding and medication:** repeating schedules, one tap per feed or dose, and a warning if another phone has just logged it.
+- **Several phones:** changes from two phones are merged, and saves made offline upload later.
+- **Sign-in (optional):** owner, helper and view-only people, or your own login proxy.
+- **Sharing:** a printable one-page record for a shelter or adopter, and an optional public page showing only the kittens you choose.
+- **Home Assistant:** a status address for phone notifications.
+- **Backups:** 14 daily backups, an optional second copy on another disk, and downloads as a backup file or spreadsheets.
+
+The alert limits and schedules are starting points that you can change in Settings. They are not veterinary advice.
+
+## Prerequisites
+One of these:
+- **Docker** with Docker Compose (recommended)
+- **Node.js 24** or later
+
+## Installation
+Get the code first:
+
+    git clone https://github.com/Manichee/foster-kitten-tracker.git
+    cd foster-kitten-tracker
+    cp .env.example .env
+
+### With Docker
+1. Edit `.env`: set the port (default 8085) and your time zone.
+2. Run `docker compose up -d --build`.
+3. Open `http://YOUR-SERVER-IP:8085` on your phone (same Wi-Fi).
+
+To update, run `git pull` and then `docker compose up -d --build`. To stop, run `docker compose down`. Your data in `./data` is kept.
+See also [Dockge](#dockge), [Portainer](#portainer) and the [prebuilt image](#prebuilt-image-from-github-optional).
+
+### With Node.js
+
+    npm install
+    npm start
+
+Then open `http://localhost:3000`. `npm install` has nothing to download, because the app has no dependencies, so you can skip it.
+Keep the `.env` file: without `DATA_DIR` the server stores its data in `/data`.
+
+### On your phone
+Add the app to your home screen for an icon: Android Chrome menu (⋮) -> "Add to Home screen" (or "Install app");
+iPhone Safari Share button -> "Add to Home Screen".
+
+## Configuration
+Settings are read from `.env`, which git ignores. All of them are optional, and [`.env.example`](.env.example) explains each one.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `HOST_PORT` | `8085` | Port you open in the browser (Docker) |
+| `TZ` | `America/New_York` (Docker) | Your time zone |
+| `AUTH_USER`, `AUTH_PASS` | off | One shared password for everything; see [Security](#security) |
+| `PROXY_SECRET` | off | Lets a login proxy such as Authelia sign people in |
+| `BACKUP_DIR` | off | Folder for a second daily copy of the data |
+| `BACKUP_KEEP` | `30` | Days to keep in that folder |
+| `PORT` | `3000` | Port when you run it without Docker |
+| `DATA_DIR` | `/data` | Data folder when you run it without Docker (`.env.example` sets `./data`) |
+
+Restart the app after changing `.env`. Alert limits, schedules, people and exports are in the app itself, under Settings.
+
+## Usage
+1. **Add a kitten:** tap "➕ Add", then enter a name and birth date. Intake dates, a first weight and earlier vaccines are optional.
+2. **Weigh:** Home → "⚖️ Weigh everyone" has one box per kitten and one Save.
+3. **Log a feed or dose:** add a schedule on the kitten's page, then tap "🍼 Fed" or "💊 Given" when it's done.
+4. **Share a record:** open a kitten and tap "🖨 Printable record".
+
+Check the overall status from another program, for example Home Assistant (see [docs/home-assistant.md](docs/home-assistant.md)):
+
+    curl http://YOUR-SERVER-IP:8085/api/summary
+
+    {"status":"due","critical":0,"warning":0,"needWeighing":1,"kittens":3,"message":"1 needs weighing (Cupid)", ...}
+
+Once sign-in is on, add the key from Settings -> People: `-H "Authorization: Bearer YOUR-KEY"`.
 
 ## Works offline
 Opened from an **https://** address, the app keeps a copy of itself on the phone (`public/sw.js`), so it opens
@@ -18,10 +85,6 @@ with no signal. Saves made offline stay on the phone (a red bar says so) and upl
 is reachable again, merging with anything another phone saved meanwhile. Browsers only allow this over HTTPS
 (or `localhost`), so on a plain `http://SERVER-IP` address the app still works but needs the server to open.
 On iPhone the home screen app has its own storage, separate from Safari: open it once with a signal after adding it.
-
-## Update / stop
-- Update after changing files: `docker compose up -d --build`
-- Stop: `docker compose down`  (your data in ./data is kept)
 
 ## Security
 There is no login by default. Turn on a sign-in for each person in the app: Settings -> People -> Turn on sign-in. You make your
@@ -70,7 +133,7 @@ Behind Authelia, visitors need an exception for this path only. Put it above the
           resources: ['^/public([/?].*)?$']
           policy: bypass
 
-## Notes
+## Good to know
 - Two phones can use it at once. If both save around the same time, the server refuses the out-of-date save
   and that phone merges in the other phone's changes and saves again, so weigh-ins from both are kept.
   If both phones change the same field (say, a kitten's name), the phone that saved last wins that field.
@@ -81,15 +144,6 @@ Behind Authelia, visitors need an exception for this path only. Put it above the
   weighing as you type, and asks again before saving a weight that looks like a typing mistake.
 - Printable record: open a kitten and tap "🖨 Printable record" for a one-page sheet (details, weight chart and
   daily weights, vaccines, dewormers, flea/tick doses, medication and feeding totals, notes). Print it or choose "Save as PDF" to email a shelter or adopter.
-- Run it without Docker, for example to try a change: `DATA_DIR=./data node server.js` (Node 24, no install needed), then open
-  `http://localhost:3000`. `./data` is a separate copy that git ignores. Restart it after changing a file outside `public/`.
-- Tests: `node --test` (Node 24, no install needed) checks the logic and the server. `node --test e2e/screens.js` taps through
-  the real screens in a browser (first `npm install --no-save playwright` and `npx playwright install chromium`). GitHub runs both on every push and pull request;
-  if any fail, no new image is built and the server is not redeployed, so the running app stays as it was.
-  It also starts the finished image and checks that it opens, saves and reads data before publishing it (`test/image.sh`).
-  The pages are in `public/app/` (one file per page, `main.js` last) and `public/app.css`; shared helpers are in `public/util.js`.
-  The alert math lives in `public/alerts.js`, health records (vaccines, dewormers, flea/tick) in `public/health.js`,
-  the printable record in `public/record.js`, feeding and medication schedules in `public/care.js` and the two-phone merge in `public/merge.js`, so tests can check them.
 - Feeding & meds: on a kitten's page, add a bottle-feeding or medication schedule (every N hours, optional last day,
   optionally for the whole litter). Each feed or dose is then one tap ("🍼 Fed" / "💊 Given"), and the app shows when the
   next one is due. Home → "🍼 Feeding & meds" lists every kitten's schedules with one button each, plus "Fed all" per litter
@@ -118,7 +172,7 @@ Behind Authelia, visitors need an exception for this path only. Put it above the
 2. In Dockge it appears as a stack: open it, set the port/timezone in its `.env` box (see `.env.example`), click Deploy (it builds the image).
 
 ## Portainer
-Easiest: on the server run `cd kitten-tracker && docker build -t kitten-tracker .`
+Easiest: on the server run `cd foster-kitten-tracker && docker build -t kitten-tracker .`
 Then Stacks -> Add stack -> Web editor, paste:
 
     services:
@@ -138,7 +192,7 @@ Deploy. (Or use "Repository" and point at a Git repo containing this folder; bui
 Pushing to `main` runs `.github/workflows/docker.yml`, which runs the tests and then publishes
 `ghcr.io/<your-github-username>/<repository-name>:latest` (amd64 + arm64).
 Use `docker-compose.ghcr.yml` to run that image instead of building on the server.
-If the repo is private, the image is private too: log in once with
+GitHub keeps a new image private until you make the package public. While it is private, log in once with
 `docker login ghcr.io -u <username>` using a classic token with the `read:packages` scope
 (in Portainer: Registries -> Add -> Custom, URL ghcr.io).
 
@@ -161,3 +215,30 @@ To recover, rename the damaged file (keep it) and do one of these. No restart is
 ## Health check
 The image has a Docker `HEALTHCHECK` that calls `/healthz` once a minute (that one path needs no password and
 returns only `ok`). Portainer and `docker ps` show the container as healthy or unhealthy.
+
+## Development
+- `npm start` runs the app. Restart it after changing a file outside `public/`.
+- `npm test` checks the logic and the server (Node 24, no install needed).
+- `npm run test:e2e` taps through the real screens in a browser. First run `npm install --no-save playwright` and `npx playwright install chromium`.
+- GitHub runs both on every push and pull request. It also starts the finished image and checks that it opens, saves and reads data
+  (`test/image.sh`). If anything fails, no new image is published.
+
+| Files | What they hold |
+| --- | --- |
+| `server.js`, `auth.js`, `public-page.js` | Server, sign-in and public page |
+| `public/app/` (one file per page, `main.js` last), `public/app.css`, `public/util.js` | Screens, styles and shared helpers |
+| `public/alerts.js`, `age.js`, `health.js`, `schedule.js`, `care.js` | Alerts, ages, health records, vaccine schedule, feeding and medication |
+| `public/merge.js`, `record.js`, `export.js`, `sw.js` | Two-phone merge, printable record, downloads, offline copy |
+
+## License
+Copyright (C) 2026 Manichee
+
+This project is licensed under the **GNU Affero General Public License v3.0 (GNU AGPLv3)**. The full text is in [LICENSE](LICENSE).
+You may use, change and share it, including commercially. In short:
+
+- **If you share it**, changed or not, pass it on under the AGPLv3 with its complete source code, and keep the copyright and license notices.
+- **If you change it and let others use it over a network**, for example as a website or hosted service, you must offer those users the
+  complete source code of your version, free of charge, under the AGPLv3 (section 13).
+- **If you only run it for yourself**, or run it unchanged, you don't have to publish anything.
+
+It comes with no warranty. This summary is not legal advice; the license text is what counts.

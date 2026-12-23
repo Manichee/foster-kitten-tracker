@@ -20,6 +20,25 @@ id_rsa*
 id_ed25519*
 .npmrc
 .netrc
-.claude/settings.local.json
 
 node_modules/
+
+# Build output, test results and logs
+dist/
+build/
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+*.log
+logs/
+
+# This computer's files: system, editor and Claude's notes
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+CLAUDE.md
+CLAUDE.local.md
+.claude/
