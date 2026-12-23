@@ -1,0 +1,25 @@
+# The tracker's data: kittens, photos, backups, password hashes and keys
+data/
+auth.json
+kittens*.json
+backup-*.json
+
+# Settings and credentials (.env.example is the shared template)
+.env
+.env.*
+!.env.example
+*.env
+docker-compose.override.yml
+secrets.yaml
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+.npmrc
+.netrc
+.claude/settings.local.json
+
+node_modules/

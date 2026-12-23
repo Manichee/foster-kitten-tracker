@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f5d62"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kittens">
+<title>Foster Kitten Tracker</title>
+<link rel="stylesheet" href="/app.css"></head><body>
+<div id="sync" style="display:none;background:var(--cr);color:var(--crt);padding:8px 12px;border-radius:10px;margin-bottom:8px;font-size:13px"><span id="sync-off">⚠ Offline — changes are saved on this phone and will upload by themselves when the server is back.</span><span id="sync-out" hidden>⚠ Your login has run out. Changes are saved on this phone and will upload after you log in. <button class="sec" style="padding:4px 10px;color:inherit;border-color:currentColor" onclick="location.reload()">Log in again</button></span><span id="sync-err" hidden>⚠ The server can’t read or save the kittens’ data right now. Changes are saved on this phone and will upload once that is fixed. The kitten-tracker container’s log says what is wrong.</span></div><div id="app"></div>
+<nav id="nav"></nav>
+<script src="util.js"></script>
+<script src="export.js"></script>
+<script src="merge.js"></script>
+<script src="schedule.js"></script>
+<script src="alerts.js"></script>
+<script src="age.js"></script>
+<script src="care.js"></script>
+<script src="record.js"></script>
+<script src="health.js"></script>
+<script src="app/store.js"></script>
+<script src="app/account.js"></script>
+<script src="app/ui.js"></script>
+<script src="app/care.js"></script>
+<script src="app/health.js"></script>
+<script src="app/kitten.js"></script>
+<script src="app/weigh.js"></script>
+<script src="app/add.js"></script>
+<script src="app/graph.js"></script>
+<script src="app/settings.js"></script>
+<script src="app/main.js"></script>
+</body></html>

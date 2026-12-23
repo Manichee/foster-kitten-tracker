@@ -1,0 +1,21 @@
+# Use this instead of docker-compose.yml to run the prebuilt image from GitHub.
+# With the PORTAINER_WEBHOOK_URL repo secret set (see README), Portainer re-pulls :latest when GitHub calls its webhook after each push to main.
+services:
+  kitten-tracker:
+    image: ghcr.io/manichee/foster-kitten-tracker:latest
+    container_name: kitten-tracker
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8085}:3000"
+    volumes:
+      - kitten-data:/data
+      # - /path/to/backup-disk:/backup   # optional second copy on another disk (see BACKUP_DIR)
+    environment:             # values come from .env (copy .env.example); without that file the defaults here apply
+      - TZ=${TZ:-America/New_York}
+      - AUTH_USER=${AUTH_USER:-}          # optional shared password
+      - AUTH_PASS=${AUTH_PASS:-}
+      - PROXY_SECRET=${PROXY_SECRET:-}    # optional: lets a login proxy such as Authelia sign people in, see README
+      - BACKUP_DIR=${BACKUP_DIR:-}        # optional: copy the data there each day (mount it above)
+      - BACKUP_KEEP=${BACKUP_KEEP:-30}
+volumes:
+  kitten-data:

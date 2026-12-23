@@ -1,0 +1,93 @@
+name: Build and publish Docker image
+
+on:
+  push:
+    branches: [main]
+  pull_request:                                    # pull requests run the tests and try the image (nothing is published or redeployed)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24                         # same Node as the image (node:24-alpine)
+      - run: node --test
+
+  screens:                                         # opens the app in a real browser (e2e/screens.js)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install --no-save --no-package-lock playwright@1.63.0
+      - run: npx playwright install --only-shell chromium
+      - run: node --test e2e/screens.js
+
+  build:
+    needs: [test, screens]                         # a failed test stops the image build and the redeploy
+    runs-on: ubuntu-latest
+    # One build + redeploy at a time. A push that lands while one is running waits its turn; if several
+    # pile up, GitHub keeps only the newest (it has all the changes) and cancels the older waiting ones.
+    concurrency:
+      group: build-and-deploy-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4          # lets one build cover amd64 + arm64 (e.g. Raspberry Pi)
+        if: github.event_name != 'pull_request'
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7          # the image for this machine only, to try it before publishing
+        with:
+          context: .
+          load: true
+          tags: kitten-tracker:try
+      - name: Start the image and check it works   # a file missing from the image fails here, not on the server
+        run: sh test/image.sh kitten-tracker:try
+      - uses: docker/login-action@v4
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6            # also lowercases the image name for you
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+      - uses: docker/build-push-action@v7          # reuses the layers built above
+        if: github.event_name != 'pull_request'
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - name: Redeploy on the server (Portainer stack webhook, re-pulls :latest)
+        if: github.ref == 'refs/heads/main'
+        env:
+          WEBHOOK_URL: ${{ secrets.PORTAINER_WEBHOOK_URL }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ]; then echo "::warning::PORTAINER_WEBHOOK_URL not set; skipping redeploy (Watchtower, if you run it, picks the image up at its next check)"; exit 0; fi
+          # Portainer answers 409 "already in progress" while it is still redeploying the previous push: wait and retry.
+          for try in 1 2 3 4 5 6; do
+            code=$(curl -sS -X POST --max-time 60 --retry 2 --retry-delay 10 "$WEBHOOK_URL" -D hdr.txt -o body.txt -w "%{http_code}") || code=000
+            echo "webhook HTTP $code"
+            if [ "$code" = 409 ] && grep -qi "in progress" body.txt && [ $try -lt 6 ]; then echo "Portainer is still deploying; retrying in 20 s"; sleep 20; continue; fi
+            break
+          done
+          if [ "${code#2}" = "$code" ]; then
+            # Say who refused (Portainer itself, or a proxy such as Cloudflare in front of it) without printing the URL.
+            echo "server: $(grep -i '^server:' hdr.txt | tail -1 | cut -d' ' -f2- | tr -d '\r')"
+            echo "reply: $(head -c 2000 body.txt | tr '\n' ' ' | sed -E 's/.*<title>([^<]*)<\/title>.*/\1/' | cut -c1-300)"
+            exit 1
+          fi
