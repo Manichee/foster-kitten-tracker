@@ -33,6 +33,14 @@ One of these:
 - **Docker** with Docker Compose (recommended)
 - **Node.js 24** or later
 
+## Try it in a minute
+With Docker installed, this one command runs the prebuilt image (amd64 and arm64). It needs no download of the code and no sign-in to GitHub:
+
+    docker run -d --name kitten-tracker --restart unless-stopped -p 8085:3000 -v kitten-data:/data -e TZ=America/New_York ghcr.io/manichee/foster-kitten-tracker:latest
+
+Open `http://localhost:8085` (or `http://YOUR-SERVER-IP:8085` from your phone) and add a kitten. Your data is kept in the `kitten-data` volume.
+To remove it again, run `docker rm -f kitten-tracker`, and `docker volume rm kitten-data` to delete the data too.
+
 ## Installation
 Get the code first:
 
@@ -202,8 +210,9 @@ Deploy. (Or use "Repository" and point at a Git repo containing this folder; bui
 ## Prebuilt image from GitHub (optional)
 Pushing to `main` runs `.github/workflows/docker.yml`, which runs the tests and then publishes
 `ghcr.io/<your-github-username>/<repository-name>:latest` (amd64 + arm64).
-Use `docker-compose.ghcr.yml` to run that image instead of building on the server.
-GitHub keeps a new image private until you make the package public. While it is private, log in once with
+Use `docker-compose.ghcr.yml` to run that image instead of building on the server. As it comes, that file runs this project's public image,
+`ghcr.io/manichee/foster-kitten-tracker:latest`; change the `image:` line to run one you publish from your own copy.
+GitHub keeps the image of a new copy private until you make the package public. While it is private, log in once with
 `docker login ghcr.io -u <username>` using a classic token with the `read:packages` scope
 (in Portainer: Registries -> Add -> Custom, URL ghcr.io).
 
