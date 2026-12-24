@@ -378,3 +378,32 @@ test("a symptom is one tap, shows under the chart, and warns when it comes with 
   await p.goto(s.base + "/#k-a"); const x = p.locator("#symcard .x").first(); await x.click(); await x.click();
   await until(async () => (await ash()).sym.length === 1, "symptom deleted");
 });
+
+test("Settings shows the data file's size, in red with a warning once it nears the save limit", async t => {
+  const s = await start(t, [kitten("a", "Ash")]), p = await s.phone("#prefs");
+  await p.waitForSelector("#datasz >> text=/^Data file: 1 KB of 5.0 MB \\(warns at 4.0 MB\\)$/");
+  const d = await s.data(); d.kittens[0].notes = "x".repeat(4e6); assert.strictEqual((await s.put(d)).status, 200);
+  await p.reload(); await p.waitForSelector("#datasz b >> text=/⚠ Data file: 4.0 MB of 5.0 MB. Saving stops working at 5.0 MB/");
+});
+
+test("the adoption packet shows the notes typed for the family and none of the private ones", async t => {
+  const s = await start(t, [kitten("a", "Ash", { sex: "F", notes: "Adopter phone 555", w: [{ t: Date.now() - 864e5, g: 600 }, { t: Date.now(), g: 640 }], sym: [{ id: "s", t: Date.now(), s: "sneeze", note: "runny" }],
+    health: [{ id: "h1", d: new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10), n: "FVRCP #1", t: "vac" }, { id: "h2", d: new Date().toISOString().slice(0, 10), n: "Vet checkup" }] })]), p = await s.phone("#k-a");
+  await p.click("text=Adoption packet"); await p.locator(".sheet.packet").waitFor();
+  await p.fill("#pk-n", "Half a can three times a day"); await p.click("text=Save notes"); await p.waitForSelector("text=Saved ✓");
+  await until(async () => (await s.kitten("Ash")).feedNote === "Half a can three times a day", "notes saved");
+  const txt = await p.innerText(".sheet");
+  for (const x of [/Adoption packet/i, /Half a can three times a day/, /FVRCP #1/, /FVRCP #2/, /Bottle feed, every 3 hours/, /Latest weight: 640 g/]) assert.match(txt, x);
+  for (const x of [/555/, /Vet checkup/, /sneez/i, /runny/, /Mama's litter/]) assert.doesNotMatch(txt, x);
+  assert.doesNotMatch(await (await fetch(s.base + "/public")).text(), /Half a can/);
+});
+
+test("the adoption packet leaves medications out until the box is ticked, and reminds about one that hasn't ended", async t => {
+  const s = await start(t, [kitten("a", "Ash", { plans: [{ id: "m", kind: "med", n: "Clavamox", dose: "0.5 mL", every: 12 }], care: [{ id: "x", t: Date.now() - 36e5, p: "m", kind: "med", n: "Clavamox", dose: "0.5 mL" }] }), kitten("b", "Birch")]), p = await s.phone("#packet-a");
+  await p.locator("#pkwarn").waitFor(); assert.match(await p.innerText("#pkwarn"), /Clavamox 0.5 mL/); assert.doesNotMatch(await p.innerText(".sheet"), /Clavamox/);
+  await p.fill("#pk-n", "typed, not saved"); await p.check("#pk-meds"); await p.locator("#pkmeds").waitFor();
+  assert.match(await p.innerText(".sheet"), /Still being given: Clavamox 0.5 mL, every 12 hours/); assert.strictEqual(await p.locator("#pkwarn").count(), 0);
+  assert.strictEqual(await p.inputValue("#pk-n"), "typed, not saved");
+  await p.goto(s.base + "/#packet-b"); await p.locator(".sheet.packet").waitFor(); assert.strictEqual(await p.locator("#pk-meds").count(), 0);
+  await p.reload(); await p.locator(".sheet.packet").waitFor(); await p.goto(s.base + "/#packet-a"); await p.locator("#pkwarn").waitFor(); assert.ok(!await p.isChecked("#pk-meds"));
+});

@@ -72,10 +72,13 @@ a.card:hover{border-color:var(--ac)}
 .r-wcols{display:grid;gap:0 14px;align-items:start}.r-c2{grid-template-columns:1fr 1fr}.r-c3{grid-template-columns:1fr 1fr 1fr}
 .r-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.r-grid .r-tbl td:nth-child(2){white-space:normal}
 .r-none,.r-small{color:#555;margin:2px 0;font-size:11px}.r-notes p{margin:0;white-space:normal}.r-sym .r-tbl td:nth-child(n+3){white-space:normal}
+/* Adoption packet (#packet-<id>): the same sheet with a bigger photo and room for words */
+.pk-photo{width:160px;height:160px}.pk-text{margin:0 0 4px;font-size:12.5px;overflow-wrap:anywhere}.pk-traits{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 0}.pk-traits span{border:1px solid #999;border-radius:99px;padding:1px 9px;font-size:11px}
+.packet .r-info{grid-template-columns:1fr 1fr}
 @media (max-width:600px){.sheet{padding:16px}.r-photo{width:96px;height:96px}.r-info{grid-template-columns:1fr 1fr}.r-grid,.r-c2,.r-c3{grid-template-columns:1fr}}
 @page{margin:12mm}
 @media print{nav,#sync,.noprint{display:none!important}html,body{background:#fff!important;padding:0!important;margin:0}#app.p-print{max-width:none}
- .sheet{border:0;border-radius:0;padding:0;margin:0}.r-info{grid-template-columns:repeat(3,1fr)}.r-grid,.r-c2{grid-template-columns:1fr 1fr}.r-c3{grid-template-columns:1fr 1fr 1fr}}
+ .sheet{border:0;border-radius:0;padding:0;margin:0}.r-info{grid-template-columns:repeat(3,1fr)}.packet .r-info{grid-template-columns:1fr 1fr}.pk-photo{width:160px;height:160px}.r-grid,.r-c2{grid-template-columns:1fr 1fr}.r-c3{grid-template-columns:1fr 1fr 1fr}}
 /* Sign-in: .ow = only an owner sees it, .lg = anyone who may log (owner and helper). The server checks too. */
 .as-helper .ow,.as-view .ow,.as-view .lg{display:none!important}
 #app.p-login{max-width:420px}

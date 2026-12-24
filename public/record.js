@@ -135,6 +135,6 @@ ${notes ? `<section class="r-sec r-notes" id="rnotes"><h3>Notes</h3><p>${esc(not
 </article>`;
   }
 
-  const api = { sheet, healthGroups, dailyWeights, photoUrl };
+  const api = { sheet, healthGroups, dailyWeights, photoUrl, chart, ageAt };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.KTRecord = api;
 })(this);

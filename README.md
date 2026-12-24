@@ -12,7 +12,7 @@ It is a small Node.js server with no dependencies and no build step. It is free 
 - **Feeding and medication:** repeating schedules, one tap per feed or dose, and a warning if another phone has just logged it.
 - **Several phones:** changes from two phones are merged, and saves made offline upload later.
 - **Sign-in (optional):** owner, helper and view-only people, or your own login proxy.
-- **Sharing:** a printable one-page record for a shelter or adopter, and an optional public page showing only the kittens you choose, with adoption status and a short profile.
+- **Sharing:** a printable one-page record for a shelter or adopter, an adoption packet for the new family, and an optional public page showing only the kittens you choose, with adoption status and a short profile.
 - **Calendar feed (optional):** care due dates in your phone's calendar or Google Calendar.
 - **Home Assistant:** a status address for phone notifications.
 - **Backups:** 14 daily backups, an optional second copy on another disk, and downloads as a backup file or spreadsheets.
@@ -181,6 +181,10 @@ plus every dose the schedule still expects, with litter mates due the same day i
   weighing as you type, and asks again before saving a weight that looks like a typing mistake.
 - Printable record: open a kitten and tap "🖨 Printable record" for a one-page sheet (details, weight chart and
   daily weights, vaccines, dewormers, flea/tick doses, medication and feeding totals, symptoms by day, notes). Print it or choose "Save as PDF" to email a shelter or adopter.
+- Adoption packet: open a kitten and tap "🏡 Adoption packet" for a sheet to give the new family (photo, the basics,
+  bio and traits, vaccines, dewormers, flea/tick doses, what's due next, a weight chart and the feeding and care notes you
+  type on that page). Your private notes, symptoms, vet visits, collar, litter and foster dates are left out. Medications are left out
+  unless you tick "Include medications"; the page reminds you when a kitten has a medication that hasn't ended. Print it or choose "Save as PDF". It is built by `public/packet.js`.
 - Symptoms: on a kitten's page, one tap logs diarrhea, vomiting, sneezing or not eating (an earlier time and a note are
   optional). Each one is marked under the weight chart, listed by day on the printable record, and included in a symptoms
   spreadsheet (Settings). When a symptom is logged within 48 hours of a weighing that shows a loss of 1% or more (both
@@ -248,6 +252,12 @@ so a phone always checks for a newer copy instead of mixing old and new files. T
 rule: the service worker asks the server first and only uses its copy when the server can't be reached (or takes
 more than 4 seconds), and a page that opened from the copy takes all its scripts from the copy too.
 
+## If the data file gets large
+Everything is in one file, and the server refuses a save larger than 5 MB. That is far away for one foster home (a few dozen
+kittens with daily weights are well under 1 MB). Settings → Backup & export shows the file's size, turns the line red from 4 MB, and
+`/api/summary` reports `dataBytes` and `dataLarge` so Home Assistant can tell you once (see
+[docs/home-assistant.md](docs/home-assistant.md)). The warning never marks a kitten as critical or due.
+
 ## If the data file is damaged
 If `kittens.json` can't be read, the tracker refuses to save over it, Home Assistant's status turns `critical`, phones show a
 red bar and keep their changes, and the container's log says what is wrong. A full or failing disk shows the same red bar.
@@ -272,7 +282,7 @@ returns only `ok`). Portainer and `docker ps` show the container as healthy or u
 | `server.js`, `auth.js`, `public-page.js`, `calendar.js` | Server, sign-in, public page and calendar feed |
 | `public/app/` (one file per page, `main.js` last), `public/app.css`, `public/util.js` | Screens, styles and shared helpers |
 | `public/alerts.js`, `age.js`, `health.js`, `schedule.js`, `care.js`, `symptoms.js`, `adopt.js` | Alerts, ages, health records, vaccine schedule, feeding and medication, symptoms, adoption |
-| `public/merge.js`, `record.js`, `export.js`, `sw.js` | Two-phone merge, printable record, downloads, offline copy |
+| `public/merge.js`, `record.js`, `packet.js`, `export.js`, `sw.js` | Two-phone merge, printable record, adoption packet, downloads, offline copy |
 
 ## License
 Copyright (C) 2026 Manichee

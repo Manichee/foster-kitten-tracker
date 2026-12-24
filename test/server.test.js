@@ -177,7 +177,7 @@ test("a missing backup folder doesn't stop saves, and the status says why", asyn
 
 test("without BACKUP_DIR the status says it's off", async t => {
   const s = await start(t);
-  assert.deepStrictEqual(await (await s.get("/api/backup-status")).json(), { dir: "", keep: 30, last: null, file: null, error: null });
+  assert.deepStrictEqual(await (await s.get("/api/backup-status")).json(), { dir: "", keep: 30, last: null, file: null, error: null, dataBytes: 0, dataWarnBytes: 4e6, dataMaxBytes: 5e6, dataLarge: false });
 });
 
 test("the service worker and PNG icons are served with the right types and no-cache", async t => {
@@ -303,4 +303,23 @@ test("a bad entry already in the data file makes the summary critical instead of
   fs.writeFileSync(path.join(s.dir, "kittens.json"), '{"rev":1,"set":{},"kittens":[null]}');
   for (let i = 0; i < 2; i++) assert.strictEqual((await (await s.get("/api/summary")).json()).status, "critical");
   assert.strictEqual((await s.get("/healthz")).status, 200);
+});
+
+test("the data file's size is reported, and nearing the save limit is flagged without touching the kittens' status", async t => {
+  const s = await start(t), size = () => fs.statSync(path.join(s.dir, "kittens.json")).size;
+  let j = await (await s.get("/api/summary")).json();
+  assert.deepStrictEqual([j.dataBytes, j.dataLarge, j.status], [0, false, "ok"]);
+  const d = { rev: 0, set: {}, kittens: [{ id: "a", name: "Ash", dob: "2020-01-01", archived: true, notes: "x".repeat(1000) }] };
+  assert.strictEqual((await s.put(d)).status, 200);
+  j = await (await s.get("/api/summary")).json();
+  assert.deepStrictEqual([j.dataBytes, j.dataWarnBytes, j.dataMaxBytes, j.dataLarge], [size(), 4e6, 5e6, false]);
+  d.rev = 1; d.kittens[0].notes = "x".repeat(4e6);
+  assert.strictEqual((await s.put(d)).status, 200);
+  j = await (await s.get("/api/summary")).json();
+  assert.deepStrictEqual([j.dataBytes, j.dataLarge, j.status, j.critical, j.warning, j.message], [size(), true, "ok", 0, 0, "All kittens OK"]);
+  const st = await (await s.get("/api/backup-status")).json();
+  assert.deepStrictEqual([st.dataBytes, st.dataLarge], [size(), true]);
+  d.rev = 2; d.kittens[0].notes = "x".repeat(5e6);                   // past the limit: refused, and the data stays as it was
+  const r = await s.put(d).catch(() => null);
+  assert.ok(!r || !r.ok); assert.strictEqual((await (await s.get("/api/rev")).json()).rev, 2);
 });

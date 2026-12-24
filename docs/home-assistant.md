@@ -17,6 +17,8 @@ so you hear about it without opening the app.
   "kittens": 3,                    // active kittens
   "message": "Dasher: Lost 12.0% since last weighing; 1 needs weighing (Cupid); Comet: FVRCP #2 overdue 2d; Cupid: Clavamox 0.5 mL overdue 25m",
   "updated": "2026-10-20T13:00:00.000Z",
+  "dataBytes": 61234, "dataLarge": false,   // size of the data file; dataLarge turns true at dataWarnBytes (4 MB). Never changes status or message
+  "dataWarnBytes": 4000000, "dataMaxBytes": 5000000,   // a save larger than dataMaxBytes is refused
   "details": [ { "name": "Dasher", "status": "CRITICAL", "grams": 880, "daysSinceWeighed": 1, "needsWeighing": false, "healthDue": [],
                 "careDue": [ { "name": "Clavamox 0.5 mL", "kind": "med", "due": "2026-10-20T12:35:00.000Z", "minutesOverdue": 25 } ],
                 "symptoms": [ "Sneezing" ] } ]   // seen in the last 24 hours; "symptomAlert" holds the warning text when there is one
@@ -61,7 +63,7 @@ rest:
         unique_id: kitten_tracker_status
         icon: mdi:cat
         value_template: "{{ value_json.status }}"
-        json_attributes: [critical, warning, needWeighing, healthDue, healthOverdue, careOverdue, kittens, message, updated]
+        json_attributes: [critical, warning, needWeighing, healthDue, healthOverdue, careOverdue, kittens, message, updated, dataBytes, dataLarge]
 ```
 
 Restart Home Assistant (Developer tools → YAML → Check configuration, then Restart). The first time you add a `rest:`
@@ -137,6 +139,32 @@ actions:
       data:
         url: http://YOUR-SERVER-IP:8085/#care      # opens the Feeding & meds page
         clickAction: http://YOUR-SERVER-IP:8085/#care
+mode: single
+```
+
+Optional: one notification when the data file gets large. The tracker keeps everything in one file and refuses a save
+larger than 5 MB, so it flags the file at 4 MB (`dataLarge`), which leaves plenty of time: a few dozen kittens with daily
+weights are well under 1 MB. The size shows in the app too (Settings → Backup & export). This has nothing to do with a kitten's
+health, so it never changes `status` or `message` and the alerts above stay quiet. It needs `dataBytes` and `dataLarge` in the
+sensor's `json_attributes` list (step 1); if you set the sensor up before they existed, add them there and run
+Developer tools → YAML → **Reload REST entities**.
+
+```yaml
+alias: Kitten tracker data file is getting large
+description: The tracker's data file passed 4 MB; saving stops at 5 MB
+triggers:
+  - trigger: state
+    entity_id: sensor.kitten_status
+    attribute: dataLarge
+    to: true
+conditions:
+  - condition: template
+    value_template: "{{ trigger.from_state is not none and trigger.from_state.attributes.dataLarge == false }}"   # not after a restart
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: "🐱 Kitten tracker data file is getting large"
+      message: "It is {{ (state_attr('sensor.kitten_status', 'dataBytes') | int(0) / 1000000) | round(1) }} MB. Saving stops at 5 MB, so plan the move to a database or archive old records."
 mode: single
 ```
 

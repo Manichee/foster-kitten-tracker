@@ -23,13 +23,18 @@ const auth = require("./auth.js")({ dir: DATA_DIR, needCode: !USER, proxySecret:
 // load() gives the data file as it is now: { text, d, rev, error }. It is read again only when the file changed, so
 // it is cheap to call and a file put back by hand is picked up without a restart. No file yet is an empty tracker.
 // A file that can't be read or isn't tracker data sets error: nothing is served from it or saved over it.
+// The data file's size is reported in Settings and to Home Assistant (/api/summary), with a warning from DATA_WARN on:
+// a save larger than DATA_MAX is refused, so the warning leaves time to act (see README, "If the data file gets large").
+const DATA_MAX = 5e6, DATA_WARN = 4e6;
+const sizeInfo = bytes => ({ dataBytes: bytes, dataWarnBytes: DATA_WARN, dataMaxBytes: DATA_MAX, dataLarge: bytes >= DATA_WARN });
 let cache = { key: "" };
 function load() {
   let key;
   try { const st = fs.statSync(FILE); key = st.mtimeMs + "/" + st.size + "/" + st.ino; }
   catch (e) { key = e.code === "ENOENT" ? "none" : "error " + e.message; }
   if (key === cache.key) return cache;
-  cache = { key, text: "{}", d: {}, rev: 0, error: null };
+  cache = { key, text: "{}", d: {}, rev: 0, error: null, bytes: 0 };
+  try { cache.bytes = fs.statSync(FILE).size; } catch (e) {}
   if (key === "none") return cache;
   try {
     const text = fs.readFileSync(FILE, "utf8"), d = JSON.parse(text);
@@ -164,13 +169,13 @@ function answer(req, res) {
   const broken = m => { res.writeHead(500, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify({ error: m })); };
   const refuse = () => { res.writeHead(403, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "not allowed" })); };
   if (url === "/api/summary" && req.method === "GET") {
-    const { d, error } = load();
+    const { d, error, bytes } = load();
     let sum;
     try { if (!error) sum = KTSymptoms.summarize(KTCare.summarize(KTAlerts.summary(d), d), d); } catch (e) { saveFailed("/api/summary failed: " + e.message); }
     // Still a normal answer, marked critical, so the Home Assistant alert people already have goes off.
     if (!sum) sum = { ...KTAlerts.summary({}), careOverdue: 0, symptomAlerts: 0, status: "critical", message: "Kitten tracker can't read its data. Check the kitten-tracker container's log." };
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    return res.end(JSON.stringify(sum));
+    return res.end(JSON.stringify({ ...sum, ...sizeInfo(bytes) }));   // the size never changes status or message: it is not about a kitten
   }
   if (url === "/api/rev" && req.method === "GET") {           // cheap "did another phone save?" check
     const { rev, error } = load();
@@ -188,7 +193,7 @@ function answer(req, res) {
     if (req.method === "PUT") {
       if (me.role === "view") return refuse();
       const parts = []; let size = 0;                       // joined as bytes: a letter like é can be split between two pieces
-      req.on("data", c => { parts.push(c); size += c.length; if (size > 5e6) req.destroy(); });
+      req.on("data", c => { parts.push(c); size += c.length; if (size > DATA_MAX) req.destroy(); });
       req.on("end", () => {
         let d, bad;
         try { d = JSON.parse(Buffer.concat(parts).toString("utf8")); bad = badData(d); } catch (e) { bad = "not JSON"; }
@@ -241,7 +246,7 @@ function answer(req, res) {
     if (me.role !== "owner") return refuse();
     const { copiedMtime, ...st } = off;
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    return res.end(JSON.stringify(st));
+    return res.end(JSON.stringify({ ...st, ...sizeInfo(load().bytes) }));
   }
   if (url === "/api/calendar" && (req.method === "GET" || req.method === "POST")) {   // Settings: the feed's link; POST turns it on, off or makes a new link
     if (me.role !== "owner") return refuse();

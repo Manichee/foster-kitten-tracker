@@ -11,7 +11,7 @@ function prefs(){const s=S.set,f=(key,lab)=>`<label>${lab}</label><input type="n
  ${pubCard()}
  ${calCard()}
  <div class="card"><b>Backup &amp; export</b><p class="mu">Data is stored on your server, which keeps 14 daily backups in its data folder. Those live on the same disk, so now and then download a copy to keep somewhere else (Google Drive, email it to yourself…).</p>
- <div class="mu" id="lastbk">${lastBkTxt()}</div><div class="mu" id="offbk"></div>
+ <div class="mu" id="lastbk">${lastBkTxt()}</div><div class="mu" id="offbk"></div><div class="mu" id="datasz"></div>
  <button class="full" onclick="dl('backup')">⬇ Download backup file</button>
  <button class="full sec" onclick="dl('weights')">⬇ Weights spreadsheet (CSV)</button>
  <button class="full sec" onclick="dl('health')">⬇ Health records spreadsheet (CSV)</button>
@@ -26,7 +26,12 @@ function prefs(){const s=S.set,f=(key,lab)=>`<label>${lab}</label><input type="n
 function pubCard(){const on=S.kittens.filter(k=>k.public&&!k.archived);
  return`<div class="card"><b>Public page</b><p class="mu">Anyone with the link can see it, without signing in: name, photos, age, sex, color, litter, adoption status, bio and traits only. ${on.length?`Showing ${on.map(k=>esc(k.name)).join(", ")}.`:"No kittens are on it yet."} To add or remove one, open the kitten and use “Show publicly” under Kitten info. Archiving takes a kitten off.</p><label>Link to your shelter’s adoption page (optional)</label><input id="pub-url" type="url" inputmode="url" placeholder="https://…" value="${esc(S.set.adoptUrl||"")}"><p class="mu" style="margin:4px 0 0">The public page shows it as a “How to adopt” button.</p><div id="pub-msg" class="msg"></div><button class="full sec" onclick="saveAdoptUrl()">Save link</button><a class="btn sec" style="display:block;margin-top:12px" href="/public" target="_blank" rel="noopener">Open the public page</a></div>`}
 // The server's optional second copy (BACKUP_DIR): filled in after Settings opens.
+// How big the data file is, and a warning when it nears the largest save the server takes.
+const mb=b=>b<1e5?Math.max(b?1:0,Math.round(b/1e3))+" KB":(b/1e6).toFixed(1)+" MB";
+function sizeTxt(s){if(typeof s.dataBytes!=="number")return"";const max=mb(s.dataMaxBytes);
+ return s.dataLarge?`<b style="color:var(--crt)">⚠ Data file: ${mb(s.dataBytes)} of ${max}. Saving stops working at ${max}, so it is time to move the tracker to a database or archive old records.</b>`:`Data file: ${mb(s.dataBytes)} of ${max} (warns at ${mb(s.dataWarnBytes)})`}
 async function offTxt(){const e=$("offbk");if(!e)return;try{const s=await (await fetch("/api/backup-status",{cache:"no-store"})).json();
+ if($("datasz"))$("datasz").innerHTML=sizeTxt(s);
  e.innerHTML=!s.dir?"":s.error?`<b style="color:var(--crt)">⚠ Server copy to ${esc(s.dir)} failed: ${esc(s.error)}</b>`:s.last?`Server also copies to ${esc(s.dir)}: last copy ${fD(isoD(s.last))} ${fmtT(s.last)} (keeps ${s.keep} days)`:`Server copies to ${esc(s.dir)} after the next save.`}catch(err){}}
 // Downloads: a backup file (same as the backup text) or a CSV spreadsheet. The date of the last backup
 // download is kept on this phone so Settings can say when it was.
