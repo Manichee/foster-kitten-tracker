@@ -407,3 +407,29 @@ test("the adoption packet leaves medications out until the box is ticked, and re
   await p.goto(s.base + "/#packet-b"); await p.locator(".sheet.packet").waitFor(); assert.strictEqual(await p.locator("#pk-meds").count(), 0);
   await p.reload(); await p.locator(".sheet.packet").waitFor(); await p.goto(s.base + "/#packet-a"); await p.locator("#pkwarn").waitFor(); assert.ok(!await p.isChecked("#pk-meds"));
 });
+
+test("a kitten marked at the shelter loses its alerts but stays listed and public, and a whole litter can be marked at once", async t => {
+  const old = Date.now() - 5 * 864e5, w = [{ t: old - 864e5, g: 900 }, { t: old, g: 700 }];                     // a big loss, and not weighed for days
+  const s = await start(t, [kitten("a", "Ash", { w, public: true, adopt: "available" }), kitten("b", "Bo", { w })]);
+  await s.put({ ...(await s.data()), set: { ...require("../public/alerts.js").DEF } }); const p = await s.phone("#k-a");
+  assert.match(await p.innerText("#app"), /Lost 22/);
+  await p.selectOption("#ad-w", "shelter"); await p.click("#adbtn"); await until(async () => (await s.kitten("Ash")).at === "shelter", "saved");
+  await p.locator("#awaynote").waitFor(); assert.doesNotMatch(await p.innerText("#app"), /Lost 22|Contact your vet/);
+  const sum = await (await fetch(s.base + "/api/summary")).json();
+  assert.deepStrictEqual([sum.kittens, sum.atShelter, sum.critical, sum.details.map(k => k.name)], [1, 1, 1, ["Bo"]]);
+  await p.goto(s.base + "/#home"); await p.locator("#atshelter").waitFor();
+  assert.match(await p.innerText("#atshelter"), /Ash[\s\S]*Available[\s\S]*At the shelter/); assert.match(await p.innerText("#app"), /Critical 1\b[\s\S]*1 need weighing/);
+  await p.goto(s.base + "/#weigh"); await p.locator("#w-b").waitFor(); assert.strictEqual(await p.locator("#w-a").count(), 0);
+  await p.goto(s.base + "/#care"); await p.locator("text=Bo").first().waitFor(); assert.doesNotMatch(await p.innerText("#app"), /Ash/);
+  const seen = await (await fetch(s.base + "/public")).text();
+  assert.match(seen, /Ash/); assert.match(seen, /Available/); assert.doesNotMatch(seen, /shelter/i);
+  // The rest of the litter follows in one go, and comes back the same way.
+  await p.goto(s.base + "/#batch"); await p.locator("#bw").waitFor(); assert.match(await p.innerText("#app"), /Ash\s*At the shelter/);
+  await p.click('button:text-is("all")'); await p.selectOption("#bw", "shelter"); await p.selectOption("#bas", "pending"); await p.click("text=Apply to selected kittens");
+  await until(async () => (await s.data()).kittens.every(k => k.at === "shelter" && k.adopt === "pending"), "litter at the shelter");
+  await p.locator("text=No kittens with you right now").waitFor(); assert.match(await p.innerText("#app"), /2 kittens · alerts off/);
+  assert.strictEqual((await (await fetch(s.base + "/api/summary")).json()).status, "ok");
+  await p.click("text=Update several kittens"); await p.locator("#bw").waitFor(); await p.click('button:text-is("all")'); await p.selectOption("#bw", "home"); await p.click("text=Apply to selected kittens");
+  await until(async () => (await s.data()).kittens.every(k => !("at" in k) && k.adopt === "pending"), "litter back");
+  await p.locator("text=Weigh everyone").waitFor(); assert.strictEqual(await p.locator("#atshelter").count(), 0);
+});

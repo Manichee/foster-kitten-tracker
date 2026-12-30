@@ -19,7 +19,7 @@
     const rows = [["Kitten", "Litter", "Status", "Date", "Time", "Grams", "Lb / oz"]];
     sortK(data.kittens || []).forEach(k => [...(k.w || [])].sort((a, b) => a.t - b.t).forEach(e => {
       const d = new Date(e.t);
-      rows.push([k.name, k.group || "", k.archived ? "Archived" : "Active", ymd(d), hm(d), e.g, lbOz(e.g)]);
+      rows.push([k.name, k.group || "", k.archived ? "Archived" : k.at === "shelter" ? "At the shelter" : "Active", ymd(d), hm(d), e.g, lbOz(e.g)]);
     }));
     return csv(rows);
   }
@@ -28,7 +28,7 @@
     const rows = [["Kitten", "Litter", "Status", "Type", "What", "Date given", "Next due"]];
     const type = r => r.f ? "Flea/tick" : r.t === "vac" ? "Vaccine" : r.t === "dew" ? "Dewormer" : "Other";
     sortK(data.kittens || []).forEach(k => [...(k.health || [])].sort((a, b) => String(b.d).localeCompare(String(a.d))).forEach(r => {
-      rows.push([k.name, k.group || "", k.archived ? "Archived" : "Active", type(r), r.t === "dew" ? String(r.n || "").replace(/^Dewormer:\s*/i, "") : r.n || "", r.d || "", r.x || ""]);
+      rows.push([k.name, k.group || "", k.archived ? "Archived" : k.at === "shelter" ? "At the shelter" : "Active", type(r), r.t === "dew" ? String(r.n || "").replace(/^Dewormer:\s*/i, "") : r.n || "", r.d || "", r.x || ""]);
     }));
     return csv(rows);
   }
@@ -37,7 +37,7 @@
     const rows = [["Kitten", "Litter", "Status", "Type", "What", "Dose / amount", "Date", "Time"]];
     sortK(data.kittens || []).forEach(k => [...(k.care || [])].sort((a, b) => b.t - a.t).forEach(e => {
       const d = new Date(e.t);
-      rows.push([k.name, k.group || "", k.archived ? "Archived" : "Active", e.kind === "feed" ? "Feeding" : "Medication", e.n || "", e.dose || "", ymd(d), hm(d)]);
+      rows.push([k.name, k.group || "", k.archived ? "Archived" : k.at === "shelter" ? "At the shelter" : "Active", e.kind === "feed" ? "Feeding" : "Medication", e.n || "", e.dose || "", ymd(d), hm(d)]);
     }));
     return csv(rows);
   }
@@ -46,7 +46,7 @@
     const rows = [["Kitten", "Litter", "Status", "Symptom", "Note", "Date", "Time"]];
     sortK(data.kittens || []).forEach(k => [...(k.sym || [])].sort((a, b) => b.t - a.t).forEach(e => {
       const d = new Date(e.t);
-      rows.push([k.name, k.group || "", k.archived ? "Archived" : "Active", Sym().name(e.s), e.note || "", ymd(d), hm(d)]);
+      rows.push([k.name, k.group || "", k.archived ? "Archived" : k.at === "shelter" ? "At the shelter" : "Active", Sym().name(e.s), e.note || "", ymd(d), hm(d)]);
     }));
     return csv(rows);
   }

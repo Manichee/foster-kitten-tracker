@@ -2,9 +2,9 @@
 // events that a phone's calendar or Google Calendar can subscribe to. Calendar apps can't sign in, so the link itself is
 // the key: a long random secret kept in /data/calendar.json, made by an owner in Settings. No file = no feed. Making a
 // new link or turning the feed off stops the old link at once. The feed is read-only and holds kitten names, what is
-// due and when, and nothing else. It sits under /public so a login proxy needs no second exception.
+// due and when, and nothing else. Kittens at the shelter are left out, like archived ones. It sits under /public so a login proxy needs no second exception.
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
-const { ymd, addDays } = require("./public/util.js"), KTAlerts = require("./public/alerts.js"), KTSchedule = require("./public/schedule.js");
+const { ymd, addDays, inCare } = require("./public/util.js"), KTAlerts = require("./public/alerts.js"), KTSchedule = require("./public/schedule.js");
 const DAY = 864e5, ms = d => new Date(d + "T00:00:00").getTime(), DATE = /^\d{4}-\d\d-\d\d$/;
 const sha = s => crypto.createHash("sha256").update(String(s)).digest();
 
@@ -20,7 +20,7 @@ function events(d, now = Date.now()) {
     if (!e.names.includes(name)) e.names.push(name);
     e.est = e.est && !!est;
   };
-  ((d && Array.isArray(d.kittens)) ? d.kittens : []).filter(k => k && !k.archived).forEach(k => {
+  ((d && Array.isArray(d.kittens)) ? d.kittens : []).filter(k => k && inCare(k)).forEach(k => {
     (k.health || []).filter(r => r && r.x).forEach(r => add(k, r.f ? "Flea/tick" + (r.n ? " (" + r.n + ")" : "") : String(r.n || "Health reminder"), r.x));
     KTSchedule.ahead(k, set, now).forEach(i => add(k, i.n, i.x, i.est));
   });

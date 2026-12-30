@@ -5,7 +5,7 @@
 // Symptoms are private: the public page (public-page.js) copies named fields only, and this is not one of them.
 (function (root) {
   const node = typeof module !== "undefined" && module.exports;
-  const { newId, ymd } = node ? require("./util.js") : root.KTUtil;
+  const { newId, ymd, inCare } = node ? require("./util.js") : root.KTUtil;
   const A = node ? require("./alerts.js") : root.KTAlerts;
   const H = 36e5;
   const KINDS = [
@@ -74,7 +74,7 @@
   // Add the warnings to /api/summary (see alerts.js summary), for Home Assistant. A kitten with a symptom and a
   // weight drop makes the status at least "warning"; symptoms on their own are listed but change nothing.
   function summarize(sum, d, now = Date.now()) {
-    const act = (d.kittens || []).filter(k => !k.archived), set = d.set || {};
+    const act = (d.kittens || []).filter(inCare), set = d.set || {};
     const parts = [];
     act.forEach((k, i) => {
       const det = (sum.details || [])[i];                 // summary() lists the active kittens in the same order

@@ -1,10 +1,12 @@
 // One kitten's page (#k-<id>), its photo and the printable record (#print-<id>).
 const notFound='<a class="back" href="#home">← Back</a><p>Kitten not found.</p>';
 function detail(id){const k=find(id);if(!k)return notFound;const f=info(k),a=f.a;
- let h=`<div class="row wr"><a class="back" href="#home" style="white-space:nowrap">← All kittens</a><span style="white-space:nowrap;margin-left:auto"><a class="back" href="#print-${k.id}">🖨 Record</a> <a class="back" href="#packet-${k.id}" style="margin-left:12px">🏡 Adoption packet</a></span></div><div class="row"><div class="who">${thumb(k)}<h1>${nm(k)}</h1></div>${f.ls?badge(f.ls.st):badge()}</div>
+ // The warnings at the top. A kitten at the shelter gets a note instead: nobody here can act on them.
+ const al=away(k)?`<div class="card" id="awaynote">🏠 <b>At the shelter.</b> Alerts and reminders are off for ${esc(k.name)}. To turn them back on, set “Where the kitten is” to “With me” under “Adoption &amp; public profile”.</div>`:`${f.ls&&f.ls.st!=="OK"?`<div class="card ${f.ls.st}" style="background:var(--${f.ls.st==="CRITICAL"?"cr":"wa"})">${esc(f.ls.msg)}${f.ls.st==="CRITICAL"?"<br><b>Contact your vet or rescue coordinator.</b>":""}</div>`:""}${symWarn(k)}
+ ${hDue(k).length?`<div class="card" style="background:var(--${hDue(k)[0].days<0?"cr":"wa"})">💉 ${hDue(k).map(x=>esc(x.n)+" — "+dueTxt(x)+(x.auto?givenBtn(k,x):"")).join("<br>")}</div>`:""}`;
+ let h=`<div class="row wr"><a class="back" href="#home" style="white-space:nowrap">← All kittens</a><span style="white-space:nowrap;margin-left:auto"><a class="back" href="#print-${k.id}">🖨 Record</a> <a class="back" href="#packet-${k.id}" style="margin-left:12px">🏡 Adoption packet</a></span></div><div class="row"><div class="who">${thumb(k)}<h1>${nm(k)}</h1></div>${away(k)?badge("NONE","At the shelter"):f.ls?badge(f.ls.st):badge()}</div>
  <div class="mu">Born ${new Date(k.dob+"T00:00:00").toLocaleDateString([],{month:"short",day:"numeric",year:"numeric"})} · ${age(k.dob)}${sexL(k)?" · "+sexL(k):""}${grpOf(k)?" · 🐾 "+esc(grpOf(k)):""}${k.archived?" · ARCHIVED":""}</div>${k.shelterIntake||k.fosterStart?`<div class="mu">${k.shelterIntake?"At shelter "+fD(k.shelterIntake):""}${k.shelterIntake&&k.fosterStart?" · ":""}${k.fosterStart?"With me since "+fD(k.fosterStart)+(careTxt(k.fosterStart)?" ("+careTxt(k.fosterStart)+")":""):""}</div>`:""}
- ${f.ls&&f.ls.st!=="OK"?`<div class="card ${f.ls.st}" style="background:var(--${f.ls.st==="CRITICAL"?"cr":"wa"})">${esc(f.ls.msg)}${f.ls.st==="CRITICAL"?"<br><b>Contact your vet or rescue coordinator.</b>":""}</div>`:""}${symWarn(k)}
- ${hDue(k).length?`<div class="card" style="background:var(--${hDue(k)[0].days<0?"cr":"wa"})">💉 ${hDue(k).map(x=>esc(x.n)+" — "+dueTxt(x)+(x.auto?givenBtn(k,x):"")).join("<br>")}</div>`:""}
+ ${al}
  <div class="cols"><div>
  <div class="card lg"><b>Log weight</b><label>Weight (grams)</label><input id="wt" type="number" inputmode="decimal" min="1" max="6000" placeholder="e.g. 1220" autofocus>
  <label>Date &amp; time</label><input id="wd" type="datetime-local" value="${nowLocal()}"><div id="err" class="msg" style="color:var(--crt)"></div>

@@ -177,6 +177,11 @@ plus every dose the schedule still expects, with litter mates due the same day i
   The app also reloads from the server when you return to it, and while the home, feeding or a kitten's page is open it
   checks for other phones' changes every 15 seconds. Tapping a feed or dose that another phone has just logged shows
   a warning instead of logging it twice.
+- At the shelter: when a kitten goes back to the shelter but isn't adopted yet, open it and set "Where the kitten is" to
+  "At the shelter" under "Adoption & public profile". Its alerts and reminders stop everywhere (home screen, Home
+  Assistant, the calendar feed), and it leaves the weighing, feeding and flea pages. It stays on the home screen in its own
+  section, and on the public page with its adoption status while "Show publicly" is ticked; the public page doesn't say
+  where it is. For a whole litter, use Home → "📋 Update several kittens" → Status, which also sets the adoption status.
 - Weigh everyone: Home → "⚖️ Weigh everyone" has one box per kitten and one Save. It shows the change since the last
   weighing as you type, and asks again before saving a weight that looks like a typing mistake.
 - Printable record: open a kitten and tap "🖨 Printable record" for a one-page sheet (details, weight chart and

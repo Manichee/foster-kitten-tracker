@@ -4,7 +4,7 @@
 // A log entry is {id, t: time given (ms), p: plan id (optional), kind, n: name, dose: text (optional)}.
 // Both live on the kitten (k.plans, k.care) and carry ids, so the two-phone merge keeps taps from both phones.
 (function (root) {
-  const { newId, ymd } = typeof module !== "undefined" && module.exports ? require("./util.js") : root.KTUtil;
+  const { newId, ymd, inCare } = typeof module !== "undefined" && module.exports ? require("./util.js") : root.KTUtil;
   const H = 36e5, MIN = 6e4;
   // "1h 20m", "45m", "2d 3h": for "due in …" and "… ago".
   function dur(mins) {
@@ -72,7 +72,7 @@
   // Add overdue feeds and doses to /api/summary (see alerts.js summary), for Home Assistant notifications.
   // Only overdue ones count, so a bottle-feeding schedule doesn't keep the status at "due" all day.
   function summarize(sum, d, now = Date.now()) {
-    const act = (d.kittens || []).filter(k => !k.archived);
+    const act = (d.kittens || []).filter(inCare);
     let overdue = 0;
     const parts = [];
     act.forEach((k, i) => {

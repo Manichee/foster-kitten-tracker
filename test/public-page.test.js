@@ -52,3 +52,11 @@ test("over the web: open without a sign-in, photos only of shown kittens, nothin
   const save = await fetch(base + "/api/data", { method: "PUT", headers: auth, body: JSON.stringify({ rev: 1, set: {}, kittens: [k({ public: undefined })] }) }); assert.strictEqual(save.status, 200);
   assert.strictEqual(await code(`/public/photo/${A}.jpg`), 404); assert.doesNotMatch(await (await fetch(base + "/public")).text(), /Ash/);
 });
+
+test("a kitten at the shelter stays on the public page with its adoption status, and where it is stays private", () => {
+  const { cards, page, mayShow } = require("../public-page.js"), photo = "a".repeat(32);
+  const d = { set: {}, kittens: [{ id: "a", name: "Ash", dob: "2026-08-01", public: true, at: "shelter", adopt: "available", bio: "Loves laps.", photo }] };
+  const c = cards(d);
+  assert.strictEqual(c.length, 1); assert.strictEqual(c[0].status, "Available"); assert.strictEqual(c[0].bio, "Loves laps."); assert.ok(mayShow(d, photo));
+  assert.doesNotMatch(JSON.stringify(c) + page(d), /shelter/i);
+});

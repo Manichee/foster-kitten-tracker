@@ -4,6 +4,8 @@ function adoptCard(k){const A=KTAdopt,s=A.status(k),ph=A.photos(k),tr=A.traits(k
  return`<div class="card"><div class="row"><b>Adoption &amp; public profile</b>${adoptBadge(k)}</div><fieldset${own()?"":" disabled"}>
  <label>Adoption status</label><select id="ad-s" onchange="adDate()"><option value="">Not set</option>${Object.entries(A.STATUS).map(([v,l])=>`<option value="${v}"${v===s?" selected":""}>${l}</option>`).join("")}</select>
  <div id="ad-dw"${s==="adopted"?"":' style="display:none"'}><label>Adoption date</label><input id="ad-d" type="date" value="${esc(k.adoptDate||"")}"></div>
+ <label>Where the kitten is</label><select id="ad-w"><option value="">With me</option><option value="shelter"${k.at==="shelter"?" selected":""}>At the shelter</option></select>
+ <p class="mu" style="margin:4px 0 0">“At the shelter” turns off this kitten’s alerts and reminders and takes it off the weighing, feeding and flea pages. It stays on your home screen, and on the public page while “Show publicly” is ticked.</p>
  <label>Short bio</label><textarea id="ad-b" rows="4" maxlength="${A.BIO_MAX}" placeholder="A few sentences an adopter would like to read.">${esc(k.bio||"")}</textarea>
  <label>Traits</label>${A.TRAITS.map((t,i)=>`<label style="display:flex;align-items:center;gap:10px;color:var(--tx);font-size:15px;margin:8px 0"><input type="checkbox" id="ad-t${i}"${tr.includes(t)?" checked":""}> ${t}</label>`).join("")}</fieldset>
  <p class="mu" style="margin:8px 0 0">While “Show publicly” is ticked under Kitten info, the public page shows the status, bio, traits and the photos here. The adoption date stays private.</p>
@@ -14,7 +16,7 @@ function adoptCard(k){const A=KTAdopt,s=A.status(k),ph=A.photos(k),tr=A.traits(k
 function adDate(){const on=$("ad-s").value==="adopted";$("ad-dw").style.display=on?"":"none";if(on&&!$("ad-d").value)$("ad-d").value=isoD(Date.now())}
 function saveAdopt(id){const k=find(id),A=KTAdopt,s=$("ad-s").value,d=$("ad-d").value,b=$("ad-b").value.trim(),tr=A.TRAITS.filter((t,i)=>$("ad-t"+i).checked);
  if(s==="adopted"&&!d){$("err-a").textContent="Enter the adoption date.";return}
- const put=(f,v,on)=>{if(on)k[f]=v;else delete k[f]};put("adopt",s,s);put("adoptDate",d,s==="adopted");put("bio",b,b);put("traits",tr,tr.length);
+ const put=(f,v,on)=>{if(on)k[f]=v;else delete k[f]};put("adopt",s,s);put("adoptDate",d,s==="adopted");put("at","shelter",$("ad-w").value==="shelter");put("bio",b,b);put("traits",tr,tr.length);
  save();render(1,["ad-"]);$("adbtn").textContent="Saved ✓";}
 async function pickExtra(id,inp){const f=inp.files[0],m=$("xpmsg");if(!f)return;m.style.color="";m.textContent="Uploading…";let blob;
  try{blob=await shrink(f)}catch(e){m.style.color="var(--crt)";m.textContent="Couldn’t read that picture. Try a JPEG or PNG photo.";return}

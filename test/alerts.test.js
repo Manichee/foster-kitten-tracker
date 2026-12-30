@@ -125,3 +125,24 @@ test("weighCheck compares a typed weight with the one before it and flags likely
   assert.strictEqual(weighCheck(w, 11 * D, 1500).odd, true);
   assert.strictEqual(weighCheck(w, 24 * D, 1500).odd, false);        // two weeks later that is normal
 });
+
+test("a kitten at the shelter raises no alerts anywhere, and comes back when it is with the foster again", () => {
+  const { summary } = require("../public/alerts.js"), C = require("../public/care.js"), S = require("../public/symptoms.js"), cal = require("../calendar.js"), U = require("../public/util.js");
+  const now = new Date(2026, 9, 20, 10).getTime(), H = 36e5;
+  // Lost weight, not weighed for days, an overdue vaccine, an overdue feed and a symptom with the weight drop.
+  const k = { id: "a", name: "Ash", dob: "2026-08-01", at: "shelter", w: [{ t: now - 96 * H, g: 900 }, { t: now - 72 * H, g: 700 }],
+    health: [{ id: "h", d: "2026-09-20", n: "FVRCP #1", x: "2026-10-11" }], plans: [{ id: "p", kind: "feed", n: "Bottle feed", every: 3 }],
+    care: [{ id: "c", t: now - 30 * H, p: "p", kind: "feed", n: "Bottle feed" }], sym: [{ id: "s", t: now - 73 * H, s: "diarrhea" }] };
+  const sum = d => S.summarize(C.summarize(summary(d, now), d, now), d, now);
+  const away = sum({ set: {}, kittens: [k] });
+  assert.deepStrictEqual([away.status, away.message, away.kittens, away.atShelter, away.details.length, away.careOverdue, away.symptomAlerts], ["ok", "All kittens OK", 0, 1, 0, 0, 0]);
+  assert.deepStrictEqual(cal.events({ set: {}, kittens: [k] }, now), []);
+  const home = { set: {}, kittens: [{ ...k, at: undefined }] }, back = sum(home);
+  assert.strictEqual(back.status, "critical"); assert.strictEqual(back.atShelter, 0); assert.ok(back.careOverdue && back.symptomAlerts && back.healthOverdue);
+  assert.ok(cal.events(home, now).length);
+  // With a litter mate still here, the details stay lined up with the right kitten.
+  const mix = sum({ set: {}, kittens: [k, { ...k, id: "b", name: "Bo", at: undefined }] });
+  assert.deepStrictEqual(mix.details.map(x => x.name), ["Bo"]); assert.ok(mix.details[0].careDue.length); assert.strictEqual(mix.atShelter, 1);
+  // Archived wins: an archived kitten is not "at the shelter".
+  assert.strictEqual(U.atShelter({ at: "shelter", archived: true }), false); assert.strictEqual(U.inCare({ at: "shelter", archived: true }), false);
+});

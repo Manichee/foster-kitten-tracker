@@ -2,6 +2,7 @@
 // set = the Settings values (warn/crit % loss, min/max g per day, min hours between weighings, due/soon days).
 (function (root) {
   // The age-based vaccine/deworming schedule; on the page, schedule.js loads before this file.
+  const node = typeof module !== "undefined" && module.exports, { inCare, atShelter } = node ? require("./util.js") : root.KTUtil;
   const SCH = typeof module !== "undefined" && module.exports ? require("./schedule.js") : root.KTSchedule;
   // Settings defaults (the app starts with these; Settings can change them).
   const DEF = { warn: 2, crit: 10, minGain: 5, maxGain: 50, minHrs: 12, dueDays: 1, soonDays: 3, fleaDays: 30, expBirth: 100, expWeek: 100, ...SCH.DEF };
@@ -71,8 +72,9 @@
   }
   // A small read-only status for Home Assistant (or anything else that polls): worst status, counts and a
   // one-line message, worked out exactly like the app's home screen. See docs/home-assistant.md.
+  // Kittens at the shelter are counted (atShelter) but not checked or listed.
   function summary(d, now = Date.now()) {
-    const set = { ...DEF, ...(d.set || {}) }, act = (d.kittens || []).filter(k => !k.archived);
+    const set = { ...DEF, ...(d.set || {}) }, all = d.kittens || [], act = all.filter(inCare);
     const ks = act.map(k => {
       const f = info(k.w || [], set, now), hd = kDue(k, set, now), st = f.ls ? f.ls.st : null;
       return {
@@ -92,7 +94,7 @@
       ...(needWeighing ? [`${needWeighing} need${needWeighing === 1 ? "s" : ""} weighing (${ks.filter(k => k.needsWeighing).map(k => k.name).join(", ")})`] : []),
       ...ks.flatMap(k => k.healthDue.filter(h => h.days <= 0).map(h => `${k.name}: ${h.name} ${h.days < 0 ? "overdue " + -h.days + "d" : "due today"}`)),
     ];
-    return { status, critical, warning, needWeighing, healthDue, healthOverdue, kittens: ks.length,
+    return { status, critical, warning, needWeighing, healthDue, healthOverdue, kittens: ks.length, atShelter: all.filter(atShelter).length,
       message: parts.join("; ") || "All kittens OK", updated: new Date(now).toISOString(), details: ks };
   }
   const api = { DEF, day0, analyze, weighCheck, info, hDue, kDue, keyOf, markDone, expected, summary };

@@ -14,7 +14,8 @@ so you hear about it without opening the app.
   "healthDue": 1, "healthOverdue": 1,   // vaccine / dewormer / flea doses and spay/neuter due today or overdue, incl. the age-based schedule
   "careOverdue": 1,                // bottle feeds and medication doses past their next-due time
   "symptomAlerts": 0,              // kittens with a symptom logged close to a weight drop (makes the status at least "warning")
-  "kittens": 3,                    // active kittens
+  "kittens": 3,                    // active kittens that are with you
+  "atShelter": 0,                  // kittens marked "At the shelter": not checked, not in "kittens", "message" or "details"
   "message": "Dasher: Lost 12.0% since last weighing; 1 needs weighing (Cupid); Comet: FVRCP #2 overdue 2d; Cupid: Clavamox 0.5 mL overdue 25m",
   "updated": "2026-10-20T13:00:00.000Z",
   "dataBytes": 61234, "dataLarge": false,   // size of the data file; dataLarge turns true at dataWarnBytes (4 MB). Never changes status or message

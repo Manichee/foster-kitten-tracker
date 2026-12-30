@@ -45,7 +45,7 @@ function delC(id,eid){if(!confirmTap($("c"+eid),"c"+eid))return;KTCare.removeEnt
 // The quick-tap page (#care): every kitten with a schedule, one button per feed or medication, and "Fed all" per litter.
 let undo=null;
 const feedPlan=k=>(k.plans||[]).find(p=>p.kind==="feed"&&!KTCare.ended(p));
-function carePage(){const act=S.kittens.filter(k=>!k.archived&&(k.plans||[]).some(p=>!KTCare.ended(p)));
+function carePage(){const act=S.kittens.filter(k=>inCare(k)&&(k.plans||[]).some(p=>!KTCare.ended(p)));
  let h=`<a class="back" href="#home">← All kittens</a><h1>Feeding &amp; meds</h1>${undo?`<div class="card OK row" style="font-weight:600"><span>✓ Logged ${esc(undo.txt)} at ${fmtT(undo.t)}</span><button class="sec" onclick="undoC()">Undo</button></div>`:""}`;
  if(!act.length)return h+'<div class="card mu">No schedules yet. Open a kitten and add a bottle-feeding or medication schedule under “Feeding &amp; meds”.</div>';
  const bb=byGroup(act),named=bb.some(b=>b.name);
@@ -56,7 +56,7 @@ function carePage(){const act=S.kittens.filter(k=>!k.archived&&(k.plans||[]).som
  return h+'<p class="mu">Each tap logs the time now. To log an earlier time, change a schedule or delete an entry, open the kitten.</p>';}
 async function tapC(id,pid){if(!await okToLog([[id,pid]]))return;const k=find(id),p=((k&&k.plans)||[]).find(x=>x.id===pid);if(!p)return;const e=KTCare.log(k,p);
  note="";undo={t:e.t,txt:`${k.name}: ${KTCare.label(p)}`,items:[[id,e.id]]};save();render(1);}
-async function feedAll(enc){const g=decodeURIComponent(enc).toLowerCase(),mates=()=>S.kittens.filter(k=>!k.archived&&grpOf(k).toLowerCase()===g);
+async function feedAll(enc){const g=decodeURIComponent(enc).toLowerCase(),mates=()=>S.kittens.filter(k=>inCare(k)&&grpOf(k).toLowerCase()===g);
  if(!await okToLog(mates().filter(feedPlan).map(k=>[k.id,feedPlan(k).id])))return;const t=Date.now(),items=[];note="";
  mates().forEach(k=>{const p=feedPlan(k);if(p)items.push([k.id,KTCare.log(k,p,t).id])});
  undo={t,txt:`feed for ${items.length} kittens`,items};save();render(1);}

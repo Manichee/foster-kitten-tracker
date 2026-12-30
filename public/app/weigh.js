@@ -1,7 +1,7 @@
 // Weigh everyone (#weigh).
 // Weigh everyone (#weigh): one box per kitten and one Save. Empty boxes are skipped.
-function weighPage(){const act=S.kittens.filter(k=>!k.archived);let h='<a class="back" href="#home">← All kittens</a><h1>Weigh everyone</h1>';
- if(!act.length)return h+'<div class="card mu">No active kittens. Tap “Add” to start.</div>';
+function weighPage(){const act=S.kittens.filter(inCare);let h='<a class="back" href="#home">← All kittens</a><h1>Weigh everyone</h1>';
+ if(!act.length)return h+'<div class="card mu">No kittens with you right now.<span class="ow"> Tap “Add” to start.</span></div>';
  h+=`<p class="mu">Type each weight in grams. Leave a box empty to skip that kitten.</p><div class="card"><label style="margin-top:0">Weighed at</label><input id="wat" type="datetime-local" value="${nowLocal()}" oninput="this.dataset.m=1;wHints()"></div>`;
  const bb=byGroup(act),named=bb.some(b=>b.name);
  bb.forEach(b=>{h+=`<div class="card">${named?`<b>🐾 ${b.name?esc(b.name):"No litter"}</b>`:""}`+b.ks.map(k=>{const f=info(k),l=f.last;
