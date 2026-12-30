@@ -128,13 +128,14 @@ function offsite() {
 }
 if (BACKUP_DIR) { offsite(); setInterval(offsite, 36e5).unref(); }
 
-// /public and /public/photo/<id>.jpg: open to everyone, so it answers before any sign-in check. See public-page.js.
+// /public, /public/adopted and /public/photo/<id>.jpg: open to everyone, so it answers before any sign-in check. See public-page.js.
 function servePublic(req, res, url) {
   if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405); return res.end(); }
   const { d } = load();
-  if (url === "/public" || url === "/public/") {
+  const gone = /^\/public\/adopted\/?$/.test(url);
+  if (gone || url === "/public" || url === "/public/") {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" });
-    return res.end(publicPage.page(d));
+    return res.end(publicPage.page(d, Date.now(), gone));
   }
   const c = url.match(/^\/public\/calendar\/([\w-]{1,200})\.ics$/);        // the calendar feed: the secret in the link is the key
   if (c) {

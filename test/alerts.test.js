@@ -143,6 +143,7 @@ test("a kitten at the shelter raises no alerts anywhere, and comes back when it 
   // With a litter mate still here, the details stay lined up with the right kitten.
   const mix = sum({ set: {}, kittens: [k, { ...k, id: "b", name: "Bo", at: undefined }] });
   assert.deepStrictEqual(mix.details.map(x => x.name), ["Bo"]); assert.ok(mix.details[0].careDue.length); assert.strictEqual(mix.atShelter, 1);
-  // Archived wins: an archived kitten is not "at the shelter".
-  assert.strictEqual(U.atShelter({ at: "shelter", archived: true }), false); assert.strictEqual(U.inCare({ at: "shelter", archived: true }), false);
+  // Going back to the shelter archives a kitten; it still counts as there until it is adopted or transferred.
+  assert.strictEqual(sum({ set: {}, kittens: [{ ...k, archived: true }] }).atShelter, 1); assert.strictEqual(U.inCare({ at: "shelter", archived: true }), false);
+  for (const adopt of ["adopted", "transferred"]) assert.strictEqual(U.atShelter({ at: "shelter", archived: true, adopt }), false);
 });

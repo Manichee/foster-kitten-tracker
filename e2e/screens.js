@@ -224,7 +224,9 @@ test("adoption status, bio, traits, an extra photo and the shelter link reach th
   await visit(); assert.strictEqual(await v.getAttribute("text=How to adopt", "href"), "https://shelter.example/adopt");
   await p.goto(s.base + "/#k-a"); await p.waitForSelector("#ad-s"); await p.selectOption("#ad-s", "adopted"); await p.fill("#ad-d", "2026-10-31"); await p.click("#adbtn");
   await until(async () => (await s.kitten("Ash")).adoptDate === "2026-10-31", "adopted saved");
-  seen = await visit(); assert.ok(seen.includes("Adopted")); assert.doesNotMatch(seen, /Oct|10.31/);
+  seen = await visit(); assert.doesNotMatch(seen, /Ash/); await v.click("text=Adopted and transferred kittens"); await v.waitForSelector("text=Loves laps.");
+  seen = await v.innerText("body"); assert.ok(seen.includes("Adopted")); assert.doesNotMatch(seen, /Oct|10.31/);
+  await v.click("text=Kittens looking for a home"); await v.waitForSelector("text=How to adopt");
   await p.goto(s.base + "/#archived"); await p.waitForSelector("text=Totals by year"); assert.match((await p.innerText("table.hist")).replace(/\s+/g, " "), /2026 1 1 30 days/);
 });
 
@@ -408,7 +410,7 @@ test("the adoption packet leaves medications out until the box is ticked, and re
   await p.reload(); await p.locator(".sheet.packet").waitFor(); await p.goto(s.base + "/#packet-a"); await p.locator("#pkwarn").waitFor(); assert.ok(!await p.isChecked("#pk-meds"));
 });
 
-test("a kitten marked at the shelter loses its alerts but stays listed and public, and a whole litter can be marked at once", async t => {
+test("a kitten marked at the shelter moves to Archived without alerts but stays public, and a whole litter can go and come back at once", async t => {
   const old = Date.now() - 5 * 864e5, w = [{ t: old - 864e5, g: 900 }, { t: old, g: 700 }];                     // a big loss, and not weighed for days
   const s = await start(t, [kitten("a", "Ash", { w, public: true, adopt: "available" }), kitten("b", "Bo", { w })]);
   await s.put({ ...(await s.data()), set: { ...require("../public/alerts.js").DEF } }); const p = await s.phone("#k-a");
@@ -417,8 +419,9 @@ test("a kitten marked at the shelter loses its alerts but stays listed and publi
   await p.locator("#awaynote").waitFor(); assert.doesNotMatch(await p.innerText("#app"), /Lost 22|Contact your vet/);
   const sum = await (await fetch(s.base + "/api/summary")).json();
   assert.deepStrictEqual([sum.kittens, sum.atShelter, sum.critical, sum.details.map(k => k.name)], [1, 1, 1, ["Bo"]]);
-  await p.goto(s.base + "/#home"); await p.locator("#atshelter").waitFor();
-  assert.match(await p.innerText("#atshelter"), /Ash[\s\S]*Available[\s\S]*At the shelter/); assert.match(await p.innerText("#app"), /Critical 1\b[\s\S]*1 need weighing/);
+  assert.ok((await s.kitten("Ash")).archived); assert.match(await p.innerText("#adbtn"), /Moved to Archived/);
+  await p.goto(s.base + "/#archived"); await p.locator("#atshelter").waitFor(); assert.match(await p.innerText("#atshelter"), /Ash[\s\S]*Available[\s\S]*On the public page/);
+  await p.goto(s.base + "/#home"); await p.locator("a.card:has-text('Bo')").waitFor(); assert.strictEqual(await p.locator("a.card:has-text('Ash')").count(), 0); assert.match(await p.innerText("#app"), /Critical 1\b[\s\S]*1 need weighing/);
   await p.goto(s.base + "/#weigh"); await p.locator("#w-b").waitFor(); assert.strictEqual(await p.locator("#w-a").count(), 0);
   await p.goto(s.base + "/#care"); await p.locator("text=Bo").first().waitFor(); assert.doesNotMatch(await p.innerText("#app"), /Ash/);
   const seen = await (await fetch(s.base + "/public")).text();
@@ -426,10 +429,49 @@ test("a kitten marked at the shelter loses its alerts but stays listed and publi
   // The rest of the litter follows in one go, and comes back the same way.
   await p.goto(s.base + "/#batch"); await p.locator("#bw").waitFor(); assert.match(await p.innerText("#app"), /Ash\s*At the shelter/);
   await p.click('button:text-is("all")'); await p.selectOption("#bw", "shelter"); await p.selectOption("#bas", "pending"); await p.click("text=Apply to selected kittens");
-  await until(async () => (await s.data()).kittens.every(k => k.at === "shelter" && k.adopt === "pending"), "litter at the shelter");
-  await p.locator("text=No kittens with you right now").waitFor(); assert.match(await p.innerText("#app"), /2 kittens · alerts off/);
+  await until(async () => (await s.data()).kittens.every(k => k.at === "shelter" && k.archived && k.adopt === "pending"), "litter at the shelter");
+  await p.locator("text=No kittens with you right now").waitFor(); assert.match(await p.innerText("#app"), /moved to Archived/); assert.match(await (await fetch(s.base + "/public")).text(), /Adoption pending/);
   assert.strictEqual((await (await fetch(s.base + "/api/summary")).json()).status, "ok");
   await p.click("text=Update several kittens"); await p.locator("#bw").waitFor(); await p.click('button:text-is("all")'); await p.selectOption("#bw", "home"); await p.click("text=Apply to selected kittens");
-  await until(async () => (await s.data()).kittens.every(k => !("at" in k) && k.adopt === "pending"), "litter back");
+  await until(async () => (await s.data()).kittens.every(k => !("at" in k) && !k.archived && k.adopt === "pending"), "litter back");
   await p.locator("text=Weigh everyone").waitFor(); assert.strictEqual(await p.locator("#atshelter").count(), 0);
+  // One kitten: Restore brings it back into care, and a kitten adopted from the shelter leaves the shelter list.
+  const go = async (sel, v) => { await p.goto(s.base + "/#home"); await p.goto(s.base + "/#k-a"); await p.selectOption(sel, v); await p.click("#adbtn"); };
+  await go("#ad-w", "shelter"); await until(async () => (await s.kitten("Ash")).archived, "back at the shelter");
+  await p.click("text=Restore to active"); await until(async () => { const k = await s.kitten("Ash"); return !k.archived && !("at" in k); }, "restored into care");
+  await go("#ad-w", "shelter"); await until(async () => (await s.kitten("Ash")).archived, "at the shelter again");
+  await go("#ad-s", "adopted"); await until(async () => (await s.kitten("Ash")).adopt === "adopted", "adopted from the shelter");
+  await p.goto(s.base + "/#archived"); await p.locator("a.card:has-text('Ash')").waitFor(); assert.strictEqual(await p.locator("#atshelter").count(), 0);
+  assert.match(await (await fetch(s.base + "/public/adopted")).text(), /Ash/);
+});
+
+test("marking a kitten adopted moves it to Archived and keeps it on the public page; so does marking a litter", async t => {
+  const s = await start(t, [kitten("a", "Ash", { public: true, bio: "Loves laps." }), kitten("b", "Bo", { public: true }), kitten("c", "Cedar")]), p = await s.phone("#k-a");
+  const seen = async () => (await fetch(s.base + "/public/adopted")).text();
+  await p.selectOption("#ad-s", "adopted"); await p.waitForSelector("text=Saving moves this kitten to Archived"); await p.click("#adbtn");
+  await until(async () => (await s.kitten("Ash")).archived, "archived"); assert.match(await p.innerText("#adbtn"), /Moved to Archived/); await p.waitForSelector("text=Restore to active");
+  assert.match(await seen(), /Adopted[\s\S]*Ash[\s\S]*Loves laps\./);
+  await p.goto(s.base + "/#prefs"); await p.waitForSelector("text=Showing Ash, Bo.");
+  await p.goto(s.base + "/#archived"); await p.waitForSelector("a.card:has-text('Ash'):has-text('On the public page')");
+  // Restored by hand, it stays active when its profile is saved again.
+  await p.goto(s.base + "/#k-a"); await p.click("text=Restore to active"); await until(async () => !(await s.kitten("Ash")).archived, "restored");
+  await p.goto(s.base + "/#k-a"); await p.fill("#ad-b", "Naps."); await p.click("#adbtn"); await until(async () => (await s.kitten("Ash")).bio === "Naps.", "bio saved"); assert.ok(!(await s.kitten("Ash")).archived);
+  await p.goto(s.base + "/#batch"); await p.click('button:text-is("all")'); await p.selectOption("#bas", "adopted"); await p.click("text=Apply to selected kittens");
+  await p.waitForSelector("text=marked adopted, moved to Archived"); await until(async () => (await s.data()).kittens.every(k => k.adopt === "adopted" && (k.archived || k.name === "Ash")), "litter archived");
+  assert.deepStrictEqual((await s.data()).kittens.map(k => k.archived), [false, true, true]); assert.match(await seen(), /Bo/); assert.doesNotMatch(await seen(), /Cedar/);
+});
+
+test("a kitten or a litter transferred to another shelter moves to Archived, stays public and is counted apart from adoptions", async t => {
+  const s = await start(t, [kitten("a", "Ash", { public: true, fosterStart: "2026-10-01" }), kitten("b", "Bo", { public: true }), kitten("c", "Cedar")]), p = await s.phone("#k-a");
+  await p.selectOption("#ad-s", { label: "Transferred to another shelter" }); await p.waitForSelector("text=Transfer date"); await p.waitForSelector("text=Saving moves this kitten to Archived");
+  await p.fill("#ad-d", ""); await p.click("#adbtn"); await p.waitForSelector("text=Enter the transfer date.");
+  await p.fill("#ad-d", "2026-10-31"); await p.click("#adbtn"); await until(async () => (await s.kitten("Ash")).archived, "archived");
+  const ash = await s.kitten("Ash"); assert.deepStrictEqual([ash.adopt, ash.transferDate, ash.adoptDate], ["transferred", "2026-10-31", undefined]);
+  assert.match(await p.innerText("#adbtn"), /Moved to Archived/); assert.strictEqual(await p.inputValue("#ad-d"), "2026-10-31");
+  await p.goto(s.base + "/#archived"); await p.waitForSelector("a.card:has-text('Transferred Oct 31'):has-text('On the public page')");
+  assert.match((await p.innerText("table.hist")).replace(/\s+/g, " "), /Adopted Transferred Average stay 2026 1 0 1 —/);
+  await p.goto(s.base + "/#batch"); await p.click('button:text-is("all")'); await p.selectOption("#bas", { label: "Transferred to another shelter" }); await p.waitForSelector("text=Transfer date");
+  await p.click("text=Apply to selected kittens"); await p.waitForSelector("text=marked transferred, moved to Archived");
+  await until(async () => (await s.data()).kittens.every(k => k.archived && k.adopt === "transferred" && k.transferDate), "litter transferred");
+  const seen = await (await fetch(s.base + "/public/adopted")).text(); assert.match(seen, /Transferred[\s\S]*Ash[\s\S]*Bo/); assert.doesNotMatch(seen, /Cedar|shelter|10.31/);
 });

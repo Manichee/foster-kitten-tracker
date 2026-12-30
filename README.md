@@ -144,12 +144,14 @@ set up it only opens `/api/summary`. If you expose it to the internet, put it be
 
 ## Public page
 `/public` shows the kittens you tick with "Show publicly" (on a kitten's page, under Kitten info): name, photos, age in weeks or months, sex,
-color and litter, plus what you fill in under "Adoption & public profile" on the same page: adoption status (available, pending or adopted;
+color and litter, plus what you fill in under "Adoption & public profile" on the same page: adoption status (available, pending, adopted or transferred;
 the date stays private), a short bio, traits picked from a fixed list and up to four more photos. Nothing else is shown.
 Settings → Public page takes a link to your shelter's adoption page, shown as a "How to adopt" button.
-The Archived page adds up each year: kittens that came to you, adoptions and the average stay (`public/adopt.js`). It needs no sign-in and can't change anything. Unticking or archiving a kitten takes it off at once
-(a browser may keep a photo it already loaded for 5 minutes). It asks search engines not to list it.
-Behind Authelia, visitors need an exception for this path only. Put it above the site's other rules in `access_control`:
+The Archived page adds up each year: kittens that came to you, adoptions, transfers to another shelter and the average stay (`public/adopt.js`). It needs no sign-in and can't change anything. Unticking a kitten takes it off at once, and so does
+archiving it, unless it is at the shelter, adopted or transferred to another shelter: marking a kitten adopted or transferred moves it to Archived, stops its alerts and moves it to a second page,
+`/public/adopted`, which the main page links to once there is a kitten on it. A browser may keep a photo it already loaded for 5 minutes.
+Both pages ask search engines not to list it.
+Behind Authelia, visitors need an exception for these paths only. Put it above the site's other rules in `access_control`:
 
     access_control:
       rules:
@@ -178,10 +180,11 @@ plus every dose the schedule still expects, with litter mates due the same day i
   checks for other phones' changes every 15 seconds. Tapping a feed or dose that another phone has just logged shows
   a warning instead of logging it twice.
 - At the shelter: when a kitten goes back to the shelter but isn't adopted yet, open it and set "Where the kitten is" to
-  "At the shelter" under "Adoption & public profile". Its alerts and reminders stop everywhere (home screen, Home
-  Assistant, the calendar feed), and it leaves the weighing, feeding and flea pages. It stays on the home screen in its own
-  section, and on the public page with its adoption status while "Show publicly" is ticked; the public page doesn't say
-  where it is. For a whole litter, use Home → "📋 Update several kittens" → Status, which also sets the adoption status.
+  "At the shelter" under "Adoption & public profile". It moves to Archived, where it is listed first, and its alerts and
+  reminders stop everywhere (home screen, Home Assistant, the calendar feed). It stays on the public page with its adoption
+  status while "Show publicly" is ticked; the public page doesn't say where it is. "With me" or "Restore to active" brings
+  it back. For a whole litter, use "📋 Update several kittens" → Status (on Home and on the Archived page), which also sets
+  the adoption status.
 - Weigh everyone: Home → "⚖️ Weigh everyone" has one box per kitten and one Save. It shows the change since the last
   weighing as you type, and asks again before saving a weight that looks like a typing mistake.
 - Printable record: open a kitten and tap "🖨 Printable record" for a one-page sheet (details, weight chart and

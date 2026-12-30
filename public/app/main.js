@@ -1,9 +1,9 @@
 // Home and Archived pages, drawing the current page, and starting the app. Loads last.
-function home(){const act=S.kittens.filter(inCare),sh=S.kittens.filter(away),inf=act.map(info);
+function home(){const act=S.kittens.filter(inCare),sh=S.kittens.filter(k=>!k.archived&&!inCare(k)),inf=act.map(info);
  const hn=act.reduce((n,k)=>n+hDue(k).length,0),cn=act.reduce((n,k)=>n+cDue(k).length,0);const c=s=>inf.filter(i=>i.ls&&i.ls.st===s).length,due=inf.filter(i=>i.isDue||i.due===null).length;
  let h=(flash?`<div class="card OK" style="font-weight:600">✓ ${esc(flash)}</div>`:"")+`<h1>🐱 Foster Kittens</h1><div class="mu">${new Date().toLocaleDateString([],{weekday:"long",month:"long",day:"numeric"})}</div>
  <div class="card row"><div>${badge("CRITICAL","Critical "+c("CRITICAL"))} ${badge("WARNING","Warning "+(c("WARNING")+c("CHECK")))}</div><div class="mu" style="text-align:right">${due?due+" need weighing":"All weighed ✓"}${hn?`<br>💉 ${hn} health due`:""}${cn?`<br><a href="#care" style="color:inherit">⏰ ${cn} feed/med due</a>`:""}</div></div>`;
- if(!act.length)h+=S.kittens.length||reached?`<p class="mu">${sh.length?"No kittens with you right now.":"No active kittens."}<span class="ow"> Tap “Add” to start.</span></p>`:'<p class="mu">Can’t reach the server, and no copy of your kittens is saved on this device yet. They will show here once it connects.</p>';
+ if(!act.length)h+=S.kittens.length||reached?`<p class="mu">${S.kittens.some(away)?"No kittens with you right now.":"No active kittens."}<span class="ow"> Tap “Add” to start.</span></p>`:'<p class="mu">Can’t reach the server, and no copy of your kittens is saved on this device yet. They will show here once it connects.</p>';
  const card=(k,i)=>{const f=inf[i],l=f.last,hd=hDue(k),cd=cDue(k);
   return `<a class="card" href="#k-${k.id}"><div class="row"><div class="who">${thumb(k)}<div><b style="font-size:18px">${nm(k)}</b><div class="mu">${age(k.dob)}${sexL(k)?" · "+sexL(k):""}${KTAdopt.status(k)?" · "+KTAdopt.STATUS[KTAdopt.status(k)]:""}</div></div></div>${f.ls?badge(f.ls.st):badge()}</div>
   <div class="row wr" style="margin-top:6px"><div class="big" style="white-space:nowrap">${l?`${l.g} g <span style="font-size:15px;font-weight:500;color:var(--mu)">(${lbOz(l.g)})</span>`:"—"}</div><div class="mu" style="margin-left:auto">${l?(f.today?"Weighed today ✓":f.due+" day"+(f.due>1?"s":"")+" ago"+(f.isDue?" · DUE":"")):"Tap to add first weight"}</div></div>
@@ -13,14 +13,17 @@ function home(){const act=S.kittens.filter(inCare),sh=S.kittens.filter(away),inf
  const bk=byGroup(act),named=bk.some(b=>b.name);
  bk.forEach(b=>{if(named)h+=`<h2>${b.name?"🐾 "+esc(b.name):"No litter assigned"} <span class="mu">· ${b.ks.length} kitten${b.ks.length>1?"s":""}${(()=>{const st=b.ks.map(k=>k.fosterStart).filter(Boolean).sort()[0],c=b.name?careTxt(st):"";return c?" · "+c+" in my care":""})()}</span></h2>`;h+='<div class="cards">'+b.ks.map(k=>card(k,act.indexOf(k))).join("")+'</div>'});
  if(act.length)h+='<a class="btn lg" href="#weigh" style="display:block;margin-top:12px">⚖️ Weigh everyone</a><a class="btn sec" href="#care" style="display:block;margin-top:12px">🍼 Feeding &amp; meds</a><a class="btn sec lg" href="#flea" style="display:block;margin-top:10px">🛡 Flea / tick prevention</a>';
- if(act.length||sh.length)h+='<a class="btn sec ow" href="#batch" style="display:block;margin-top:10px">📋 Update several kittens (status, intake, vaccines, dewormer…)</a>';
+ if(act.length||S.kittens.some(away))h+='<a class="btn sec ow" href="#batch" style="display:block;margin-top:10px">📋 Update several kittens (status, intake, vaccines, dewormer…)</a>';
  if(sh.length)h+=`<h2>🏠 At the shelter <span class="mu">· ${sh.length} kitten${sh.length>1?"s":""} · alerts off</span></h2><div class="cards" id="atshelter">`+byGroup(sh).flatMap(b=>b.ks).map(k=>{const l=info(k).last;
   return`<a class="card" href="#k-${k.id}"><div class="row"><div class="who">${thumb(k)}<div><b style="font-size:18px">${nm(k)}</b><div class="mu">${age(k.dob)}${sexL(k)?" · "+sexL(k):""}${KTAdopt.status(k)?" · "+KTAdopt.STATUS[KTAdopt.status(k)]:""}</div></div></div>${badge("NONE","At the shelter")}</div>
   <div class="mu" style="margin-top:6px">${l?`Last weighed ${fmtD(l.t)}: ${wtTxt(l.g)}`:"No weight yet"}</div></a>`}).join("")+"</div>";
  return h;}
-function archived(){const ks=S.kittens.filter(k=>k.archived);let h="<h1>Archived</h1><p class='mu'>Kittens no longer in your care. Their history is kept.</p>";
+function archived(){const ks=S.kittens.filter(k=>k.archived),sh=ks.filter(away),rest=ks.filter(k=>!away(k));let h="<h1>Archived</h1><p class='mu'>Kittens no longer with you. Their history is kept.</p>";
  h+=totalsCard();if(!ks.length)h+='<p class="mu">None yet.</p>';
- ks.forEach(k=>{const l=info(k).last;h+=`<a class="card row" href="#k-${k.id}"><div><b>${nm(k)}</b><div class="mu">Born ${k.dob}${grpOf(k)?" · 🐾 "+esc(grpOf(k)):""}${KTAdopt.status(k)==="adopted"&&k.adoptDate?" · Adopted "+fD(k.adoptDate):""}</div></div><div style="text-align:right">${l?`${l.g} g<div class="mu">(${lbOz(l.g)})</div>`:"—"}</div></a>`});return h;}
+ const row=k=>{const l=info(k).last;return`<a class="card row" href="#k-${k.id}"><div><b>${nm(k)}</b><div class="mu">Born ${k.dob}${grpOf(k)?" · 🐾 "+esc(grpOf(k)):""}${away(k)&&KTAdopt.status(k)?" · "+KTAdopt.STATUS[KTAdopt.status(k)]:""}${KTAdopt.leftDate(k)?` · ${KTAdopt.STATUS[KTAdopt.status(k)]} ${fD(KTAdopt.leftDate(k))}`:""}${KTAdopt.isPublic(k)?" · On the public page":""}</div></div><div style="text-align:right">${l?`${l.g} g<div class="mu">(${lbOz(l.g)})</div>`:"—"}</div></a>`};
+ // Back at the shelter and still looking for a home: listed first, because their status will change again.
+ if(sh.length)h+=`<h2>🏠 At the shelter <span class="mu">· ${sh.length} kitten${sh.length>1?"s":""}</span></h2><div id="atshelter">${sh.map(row).join("")}</div><a class="btn sec ow" href="#batch" style="display:block;margin-top:10px">📋 Update several kittens</a>`;
+ if(rest.length)h+=(sh.length?"<h2>Other archived kittens</h2>":"")+rest.map(row).join("");return h;}
 let flash="";
 // What's typed on the page but not saved yet, so redrawing the same page (after a tap, or when another phone saves)
 // doesn't lose it. A field is known by its id, or by the id of the element around it. done = id prefixes to leave out.

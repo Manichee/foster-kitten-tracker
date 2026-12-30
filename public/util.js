@@ -21,9 +21,9 @@
     }
     return "";
   }
-  // A kitten that went back to the shelter but isn't archived (kitten.at = "shelter") stays in the lists and on the
-  // public page, but nothing reminds about it: no weight, health, feeding or symptom alerts, and no calendar dates.
-  const atShelter = k => !k.archived && k.at === "shelter";
+  // Back at the shelter (kitten.at = "shelter") and still in need of a home. Such a kitten is archived and still public, but
+  // nothing reminds about it: no weight, health, feeding or symptom alerts, and no calendar dates.
+  const atShelter = k => k.at === "shelter" && k.adopt !== "adopted" && k.adopt !== "transferred";
   // Still with the foster: the kittens that alerts, reminders and the quick-entry pages are about.
   const inCare = k => !k.archived && k.at !== "shelter";
   const api = { OZ, p2, ymd, addDays, lbOz, newId, esc, badData, atShelter, inCare };

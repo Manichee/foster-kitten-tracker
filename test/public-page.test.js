@@ -45,6 +45,7 @@ test("over the web: open without a sign-in, photos only of shown kittens, nothin
   await new Promise(ok => srv.stdout.once("data", ok));
   const base = `http://127.0.0.1:${port}`, code = async (p, o) => (await fetch(base + p, o)).status, auth = { authorization: "Basic " + Buffer.from("tim:pw").toString("base64") };
   const r = await fetch(base + "/public"); assert.strictEqual(r.status, 200); assert.match(await r.text(), /Ash/); assert.match(r.headers.get("content-security-policy"), /default-src 'none'/);
+  const r2 = await fetch(base + "/public/adopted"); assert.strictEqual(r2.status, 200); assert.doesNotMatch(await r2.text(), /Ash/); assert.match(r2.headers.get("content-security-policy"), /default-src 'none'/);
   assert.strictEqual(await code(`/public/photo/${A}.jpg`), 200); assert.strictEqual(await code(`/public/photo/${B}.jpg`), 404);
   for (const p of ["/public/../api/data", "/public/photo/..%2f..%2fkittens.json", "/public/index.html"]) assert.notStrictEqual(await code(p), 200, p);
   for (const p of ["/", "/api/data", `/api/photos/${A}.jpg`, "/publicx"]) assert.strictEqual(await code(p), 401, p);
@@ -55,8 +56,33 @@ test("over the web: open without a sign-in, photos only of shown kittens, nothin
 
 test("a kitten at the shelter stays on the public page with its adoption status, and where it is stays private", () => {
   const { cards, page, mayShow } = require("../public-page.js"), photo = "a".repeat(32);
-  const d = { set: {}, kittens: [{ id: "a", name: "Ash", dob: "2026-08-01", public: true, at: "shelter", adopt: "available", bio: "Loves laps.", photo }] };
+  const d = { set: {}, kittens: [{ id: "a", name: "Ash", dob: "2026-08-01", public: true, archived: true, at: "shelter", adopt: "available", bio: "Loves laps.", photo }] };
   const c = cards(d);
   assert.strictEqual(c.length, 1); assert.strictEqual(c[0].status, "Available"); assert.strictEqual(c[0].bio, "Loves laps."); assert.ok(mayShow(d, photo));
-  assert.doesNotMatch(JSON.stringify(c) + page(d), /shelter/i);
+  assert.doesNotMatch(JSON.stringify(c) + page(d), /shelter|[Aa]rchive/i); assert.strictEqual(cards(d, NOW, true).length, 0);
+});
+
+test("an adopted kitten stays public after it is archived, on the page for kittens that left; other archived kittens don't", () => {
+  const gone = (name, x) => k({ name, archived: true, photo: B, ...x });
+  const d = { set: {}, kittens: [gone("Abby", { adopt: "adopted", adoptDate: "2026-12-20", group: "Aaa", bio: "Loves laps." }), k({ name: "Zed", group: "Zzz" }),
+    gone("Pen", { adopt: "pending" }), gone("Avail", { adopt: "available" }), gone("Plain"), gone("Private", { adopt: "adopted", public: false })] };
+  assert.deepStrictEqual(P.cards(d, NOW).map(c => c.name), ["Zed"]);
+  assert.deepStrictEqual(P.cards(d, NOW, true).map(c => [c.name, c.status, c.bio]), [["Abby", "Adopted", "Loves laps."]]);
+  assert.doesNotMatch(P.page(d, NOW) + P.page(d, NOW, true), /2026-12-20|[Aa]rchive/);
+  assert.ok(P.mayShow(d, B)); assert.ok(!P.mayShow({ kittens: [gone("Pen", { adopt: "pending" })] }, B));
+});
+
+test("a transferred kitten stays public after it is archived, without its date or the word shelter", () => {
+  const d = { set: {}, kittens: [k({ name: "Abby", group: "Aaa", archived: true, adopt: "transferred", transferDate: "2026-12-20" }), k({ name: "Zed", group: "Zzz" })] };
+  assert.deepStrictEqual([false, true].map(gone => P.cards(d, NOW, gone).map(c => [c.name, c.status])), [[["Zed", ""]], [["Abby", "Transferred"]]]);
+  assert.doesNotMatch(P.page(d, NOW) + P.page(d, NOW, true), /2026-12-20|shelter/i); assert.ok(P.mayShow({ kittens: [d.kittens[0]] }, A));
+});
+
+test("the two public pages link to each other; only the main one says how to adopt, and it links only when someone has left", () => {
+  const set = { adoptUrl: "https://rescue.example/adopt" }, home = k({ name: "Zed" }), left = k({ name: "Abby", adopt: "adopted" });   // adopted but not archived: also on the second page
+  const main = P.page({ set, kittens: [home, left] }, NOW), gone = P.page({ set, kittens: [home, left] }, NOW, true);
+  assert.match(main, /href="\/public\/adopted"/); assert.match(main, /How to adopt/); assert.match(main, /Zed/); assert.doesNotMatch(main, /Abby/);
+  assert.match(gone, /href="\/public"/); assert.doesNotMatch(gone, /How to adopt|Zed/); assert.match(gone, /Abby/);
+  assert.doesNotMatch(P.page({ set, kittens: [home, k({ name: "Hid", adopt: "adopted", public: false })] }, NOW), /public\/adopted/);
+  assert.match(P.page({ kittens: [home] }, NOW, true), /No kittens to show/);
 });

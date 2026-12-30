@@ -73,7 +73,7 @@ function byGroup(ks){const m={},o=[];ks.forEach(k=>{const g=grpOf(k),key=g.toLow
  return o.sort((a,b)=>(a.name===""?1:0)-(b.name===""?1:0)||a.name.localeCompare(b.name))}
 const grpInput=(id,v,ev)=>`<label>Litter / group (optional)</label><input id="${id}" list="grpl" value="${esc(v||"")}" placeholder="e.g. Reindeer litter" autocomplete="off"${ev?` oninput="${ev}"`:""}><datalist id="grpl">${groupNames().map(g=>`<option value="${esc(g)}">`).join("")}</datalist>`;
 const find=id=>S.kittens.find(k=>k.id===id);
-// With me (alerts and quick-entry pages) or back at the shelter (kitten.at="shelter": still listed and public, alerts off).
+// With me (alerts and quick-entry pages) or back at the shelter (kitten.at="shelter": archived, still public, alerts off).
 const inCare=KTUtil.inCare,away=KTUtil.atShelter;
 function nowLocal(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
 // A ✕ button deletes on the second tap within 3 seconds; the first tap turns it into "Delete?".

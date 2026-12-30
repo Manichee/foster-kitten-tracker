@@ -59,3 +59,9 @@ test("feeding & meds spreadsheet: one row per feed or dose, newest first", () =>
   assert.deepStrictEqual(lines(X.careCsv(d)), ["Kitten,Litter,Status,Type,What,Dose / amount,Date,Time",
     "Pip,,Active,Feeding,Bottle feed,,2026-12-01,09:05", "Pip,,Active,Medication,Clavamox,0.5 mL,2026-12-01,08:00"]);
 });
+
+test("the spreadsheets say whether a kitten is active, at the shelter or archived", () => {
+  const w = [{ t: t(10, 1, 9, 0), g: 500 }], k = (name, x) => ({ id: name, name, dob: "2026-08-01", w, ...x });
+  const csv = X.weightsCsv({ set: {}, kittens: [k("Here"), k("Back", { archived: true, at: "shelter" }), k("Home", { archived: true, at: "shelter", adopt: "adopted" })] });
+  assert.match(csv, /Here,,Active/); assert.match(csv, /Back,,At the shelter/); assert.match(csv, /Home,,Archived/);
+});
